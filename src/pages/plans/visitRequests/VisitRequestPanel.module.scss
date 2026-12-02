@@ -520,3 +520,8 @@ span.regionTag {
     border-bottom: none;
   }
 }
+
+// 「새 요청」을 펼치면 그 자리로 스크롤 — 위쪽 고정 막대에 가리지 않게
+.formSection {
+  scroll-margin-top: $space-6;
+}

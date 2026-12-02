@@ -1,11 +1,12 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import type { AppUser } from '@/types'
+import type { AppUser, VisitRequest } from '@/types'
 import { createVisitRequest, fetchSundayStatus } from '@/services/visitRequestService'
 import { VisitRequestPanel } from './VisitRequestPanel'
 
 let me: Partial<AppUser>
+let requests: VisitRequest[] = []
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -17,7 +18,7 @@ vi.mock('jotai', () => ({ useAtomValue: () => me, useSetAtom: () => vi.fn(), ato
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/hooks/useUsers', () => ({ useUsers: () => ({ users: [] }) }))
 vi.mock('@/hooks/useVisitRequests', () => ({
-  useVisitRequests: () => ({ requests: [], loading: false, error: false }),
+  useVisitRequests: () => ({ requests, loading: false, error: false }),
 }))
 vi.mock('@/services/visitRequestService', () => ({
   createVisitRequest: vi.fn().mockResolvedValue('new1'),
@@ -32,6 +33,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-15T09:00:00+09:00'))
   me = { uid: 's1', role: 'seventy', name: '김칠십', regionIds: ['seoul', 'seoul-south'] }
+  requests = []
 })
 afterEach(() => vi.useRealTimers())
 
@@ -179,5 +181,37 @@ describe('VisitRequestPanel', () => {
     renderPanel()
     await waitFor(() => expect(screen.getByText(/visitRequest.sundaysHint/)).toHaveTextContent('"count":10'))
     expect(regionTags()).toHaveLength(0)
+  })
+
+  it('puts open requests on top with progress and keeps the new-request form folded', async () => {
+    const user = userEvent.setup()
+    const base = {
+      seventyUid: 's1', seventyName: '김칠십', units: [{ id: 'u1', ko: 'A', en: 'A', wards: [] }, { id: 'u2', ko: 'B', en: 'B', wards: [] }],
+      createdBy: 's1', createdAt: '2026-11-01',
+    }
+    requests = [
+      {
+        ...base, id: 'r1', title: '1분기 방문', status: 'open', dueDate: '2026-11-17',
+        sundays: ['2026-11-08', '2026-11-22', '2026-11-29'], respondedUnitIds: ['u1'],
+        decisions: { '2026-11-29': { unitId: 'u1', wardId: 'w', wardName: 'W' } },
+      },
+      { ...base, id: 'r0', title: '지난 분기', status: 'closed', sundays: ['2026-08-02'], decisions: {} },
+    ]
+    renderPanel()
+    const open = screen.getByRole('list', { name: 'visitRequest.list.openLabel' })
+    expect(open).toHaveTextContent('1분기 방문')
+    expect(open).not.toHaveTextContent('지난 분기')
+    expect(screen.getAllByRole('progressbar').map((b) => b.getAttribute('aria-valuenow'))).toEqual(['1', '1'])
+    expect(open).toHaveTextContent('visitRequest.list.nextOpen:{"date":')
+    expect(open).toHaveTextContent('"count":1')
+    expect(open).toHaveTextContent('visitRequest.list.missed:{"count":1}')
+    expect(open).toHaveTextContent('visitRequest.list.dueIn:{"date":"11/17","days":2}')
+    expect(screen.getByText('visitRequest.list.closedCount:{"count":1}')).toBeInTheDocument()
+
+    expect(screen.queryByRole('button', { name: 'visitRequest.create' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /visitRequest.list.new/ }))
+    expect(screen.getByRole('button', { name: 'visitRequest.create' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'visitRequest.list.hideForm' }))
+    expect(screen.queryByRole('button', { name: 'visitRequest.create' })).not.toBeInTheDocument()
   })
 })

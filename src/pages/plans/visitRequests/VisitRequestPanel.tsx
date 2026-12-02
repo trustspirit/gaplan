@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAtomValue } from 'jotai'
 import { useTranslation } from 'react-i18next'
@@ -35,6 +36,7 @@ import {
 } from '@/utils/visitRequest'
 import { recommendUnitSundays } from '../../../../functions/src/visitPlanBalance'
 import { GuidanceField } from './GuidanceField'
+import { VisitRequestList } from './VisitRequestList'
 import { StakeTable } from './StakeTable'
 import { planMatrix } from './stakeSundayMatrix'
 import { unavailableReasons, unitBlockText } from './sundayReasons'
@@ -46,7 +48,6 @@ import {
   Input,
   Select,
   Textarea,
-  Badge,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -89,6 +90,13 @@ export function VisitRequestPanel() {
   const user = useAtomValue(authUserAtom)!
   const { users } = useUsers()
   const { requests, loading, error } = useVisitRequests(user)
+  // 새 요청 폼 — 요청이 하나도 없으면 처음부터 펼친다. 손으로 열고 닫으면 그대로 둔다.
+  const [formOpen, setFormOpen] = useState<boolean | null>(null)
+  const showForm = formOpen ?? (!loading && !error && requests.length === 0)
+  const formRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (formOpen) formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [formOpen])
 
   const seventies = useMemo(() => users.filter((u) => u.role === ROLE.SEVENTY), [users])
   // 칠십인은 자기 자신, 집행서기는 담당 칠십인으로 고정된다. 관리자만 고른다.
@@ -302,327 +310,319 @@ export function VisitRequestPanel() {
 
   return (
     <div className={styles.panel}>
-      <Card>
-        <CardHeader title={t('visitRequest.newTitle')} />
-        <CardBody>
-          <p className={styles.hint}>{t('visitRequest.newHint')}</p>
-          {/* 넓은 화면: 위에 기본 정보 한 줄, 가운데 일요일 고르기 | 배정 미리보기, 아래 문구 두 칸. 좁은 화면은 위에서 아래로. */}
-          <div className={styles.create}>
-            <div className={styles.fieldsRow}>
-              <Input
-                label={t('visitRequest.title')}
-                value={titleValue}
-                placeholder={t('visitRequest.titlePlaceholder')}
-                onChange={(e) => {
-                  setTitle(e.target.value)
-                  setTitleTouched(true)
-                }}
-              />
-              {fixedSeventyUid === null && (
-                <Select
-                  label={t('visitRequest.seventy')}
-                  value={pickedSeventy}
-                  onChange={(e) => setPickedSeventy(e.target.value)}
-                  options={seventies.map((s) => ({ value: s.uid, label: s.name }))}
-                />
-              )}
-              <Input
-                type="date"
-                label={t('visitRequest.dueDate')}
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-              />
-            </div>
-            {fixedSeventyUid === '' && (
-              <p className={styles.warn} role="alert">
-                {t('visitRequest.noSeventy')}
-              </p>
-            )}
-            {seventy && regionIds.length === 0 && (
-              <p className={styles.warn} role="alert">
-                {t('visitRequest.noRegion')}
-              </p>
-            )}
+      {/* 자주 보는 것(진행 중 요청)을 위에, 가끔 하는 일(새 요청)은 펼쳐서. 요청이 없으면 폼만 */}
+      {!(showForm && requests.length === 0) && (
+        <Card>
+          <CardHeader
+            title={t('visitRequest.listTitle')}
+            action={
+              !showForm && (
+                <Button size="sm" onClick={() => setFormOpen(true)}>
+                  <Plus size={16} aria-hidden />
+                  {t('visitRequest.list.new')}
+                </Button>
+              )
+            }
+          />
+          <CardBody>
+            {loading && <LoadingState shape="list" rows={3} />}
+            {!loading && error && <ErrorState title={t('visitRequest.loadFailed')} />}
+            {!loading && !error && requests.length === 0 && <EmptyState title={t('visitRequest.empty')} />}
+            {!loading && !error && requests.length > 0 && <VisitRequestList requests={requests} />}
+          </CardBody>
+        </Card>
+      )}
 
-            <div className={styles.planRow}>
-              <fieldset className={styles.sundayField}>
-                <legend className={styles.legend}>
-                  {t('visitRequest.sundays')}
-                  <span className={styles.count}>
-                    {t('visitRequest.sundaysHint', { count: sundays.length })}
-                  </span>
-                </legend>
-                <div className={styles.quarters} role="radiogroup" aria-label={t('visitRequest.quarter')}>
-                  {quarters.map((qt) => {
-                    const on = quarterKey(qt) === quarterKey(quarter)
-                    return (
-                      <button
-                        key={quarterKey(qt)}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        className={clsx(styles.quarterBtn, on && styles.quarterBtnOn)}
-                        onClick={() => setQuarter(qt)}
-                      >
-                        {quarterLabel(qt)}
-                      </button>
-                    )
-                  })}
-                </div>
-                <div className={styles.monthRows}>
-                  {[...new Set(offered.map((d) => d.slice(0, 7)))].map((month) => (
-                    <div key={month} className={styles.monthRow}>
-                      <span className={styles.month}>{dayjs(`${month}-01`).format(t('visitRequest.monthFormat'))}</span>
-                      <div className={styles.sundayGrid}>
-                        {offered.filter((d) => d.startsWith(month)).map((date) => {
-                    const d = dayjs(date)
-                    const on = sundays.includes(date)
-                    const kinds = busyKinds(date)
-                    const st = status[date]
-                    const partial = unitBlockText(st, unitName)
-                    const reasons = [
-                      ...unavailableReasons(date, st, t),
-                      ...(partial ? [t('visitRequest.boardUnitBlocks', { units: partial })] : []),
-                    ]
-                    const region = on && multiRegion ? sundayRegions[date] : undefined
-                    const regionColor = region ? getRegionColor(region) : null
-                    return (
-                      <span key={date} className={clsx(styles.sundayCell, multiRegion && styles.sundayCellStack)}>
-                        <button
-                          type="button"
-                          aria-pressed={on}
-                          disabled={kinds.length > 0}
-                          title={reasons.join(' / ') || undefined}
-                          className={clsx(
-                            styles.sundayChip,
-                            on && styles.sundayChipOn,
-                            kinds.length > 0 && styles.sundayChipBusy,
-                            st && Object.keys(st.unitBlocks).length > 0 && styles.sundayChipPartial,
-                          )}
-                          onClick={() => toggleSunday(date)}
-                        >
-                          <span className={styles.chipDay}>{d.format('D')}</span>
-                          {kinds.length > 0 && (
-                            <span className={styles.chipFast}>{t(`visitRequest.busyKind.${kinds[0]}`)}</span>
-                          )}
-                          {kinds.length === 0 && st?.councilRegionId && (
-                            <span className={styles.chipFast}>{t('visitRequest.councilShort')}</span>
-                          )}
-                        </button>
-                        {region && regionColor && pins[date] === region && (
-                          <span
-                            className={styles.regionTag}
-                            style={{ background: regionColor.bg, color: regionColor.text, borderColor: regionColor.border }}
-                            title={t('visitRequest.councilPinned', { region: regionName(region) })}
-                          >
-                            {regionShort(region)}
-                          </span>
-                        )}
-                        {region && regionColor && pins[date] !== region && (
-                          <button
-                            type="button"
-                            className={clsx(styles.regionTag, repeated.has(date) && styles.regionTagRepeat)}
-                            style={{ background: regionColor.bg, color: regionColor.text, borderColor: regionColor.border }}
-                            aria-label={t('visitRequest.regionSwitch', { date: d.format('M/D'), region: regionName(region) })}
-                            onClick={() => cycleRegion(date)}
-                          >
-                            {regionShort(region)}
-                          </button>
-                        )}
-                        {multiRegion && !region && <span className={styles.regionTagSpace} aria-hidden />}
-                      </span>
-                    )
-                  })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {skipped.length > 0 && (
-                  <div className={styles.reasons}>
-                    <p className={styles.reasonsTitle}>{t('visitRequest.reasonTitle')}</p>
-                    <ul className={styles.reasonList}>
-                      {skipped.map((r) => (
-                        <li key={r.date} className={clsx(r.partial && styles.reasonPartial)}>
-                          <span className={styles.reasonDate}>{dayjs(r.date).format(t('visitRequest.reasonDateFormat'))}</span>
-                          <span>{r.text}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                <p className={styles.sundayHint}>
-                  {statusState === 'loading'
-                    ? t('visitRequest.sundayLoading')
-                    : statusState === 'error'
-                      ? t('visitRequest.sundayLoadFailed')
-                      : t('visitRequest.sundaysFreeHint')}
-                </p>
-                {multiRegion && sundays.length > 0 && (
-                  <div className={styles.regionSummary}>
-                    <p className={styles.sundayHint}>
-                      {t('visitRequest.regionHint')}{' '}
-                      {lastRegion && `${t('visitRequest.regionLast', { region: regionName(lastRegion) })} `}
-                      {Object.keys(pins).some((d) => sundays.includes(d)) && `${t('visitRequest.councilHint')} `}
-                      {regionIds
-                        .map((id) => `${regionShort(id)} ${sundays.filter((d) => sundayRegions[d] === id).length}`)
-                        .join(' · ')}
-                    </p>
-                    {repeated.size > 0 && (
-                      <p className={styles.warn} role="alert">
-                        {t('visitRequest.regionRepeat', {
-                          dates: [...repeated].map((d) => dayjs(d).format('M/D')).join(', '),
-                        })}
-                      </p>
-                    )}
-                  </div>
-                )}
-                <div className={styles.sundayActions}>
-                  <Button variant="secondary" size="sm" disabled={!seventyUid} onClick={selectAllFree}>
-                    {t('visitRequest.selectAllFree')}
+      {showForm && (
+        <section ref={formRef} aria-label={t('visitRequest.newTitle')} className={styles.formSection}>
+          <Card>
+            <CardHeader
+              title={t('visitRequest.newTitle')}
+              action={
+                requests.length > 0 && (
+                  <Button size="sm" variant="ghost" onClick={() => setFormOpen(false)}>
+                    {t('visitRequest.list.hideForm')}
                   </Button>
-                  {multiRegion && sundays.length > 1 && (
-                    <Button variant="ghost" size="sm" onClick={reRotate}>
-                      {t('visitRequest.regionRotate')}
-                    </Button>
+                )
+              }
+            />
+            <CardBody>
+              <p className={styles.hint}>{t('visitRequest.newHint')}</p>
+              {/* 넓은 화면: 위에 기본 정보 한 줄, 가운데 일요일 고르기 | 배정 미리보기, 아래 문구 두 칸. 좁은 화면은 위에서 아래로. */}
+              <div className={styles.create}>
+                <div className={styles.fieldsRow}>
+                  <Input
+                    label={t('visitRequest.title')}
+                    value={titleValue}
+                    placeholder={t('visitRequest.titlePlaceholder')}
+                    onChange={(e) => {
+                      setTitle(e.target.value)
+                      setTitleTouched(true)
+                    }}
+                  />
+                  {fixedSeventyUid === null && (
+                    <Select
+                      label={t('visitRequest.seventy')}
+                      value={pickedSeventy}
+                      onChange={(e) => setPickedSeventy(e.target.value)}
+                      options={seventies.map((s) => ({ value: s.uid, label: s.name }))}
+                    />
                   )}
-                  {sundays.length > 0 && (
-                    <Button variant="ghost" size="sm" onClick={clearSundays}>
-                      {t('visitRequest.clearSundays')}
-                    </Button>
-                  )}
+                  <Input
+                    type="date"
+                    label={t('visitRequest.dueDate')}
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                  />
                 </div>
-              </fieldset>
-              <section
-                className={clsx(styles.preview, !(wardPicks && sundays.length > 0) && styles.previewIdle)}
-                aria-label={t('visitRequest.picksTitle')}
-              >
-                {wardPicks && sundays.length > 0 ? (
-                  <>
-                    <h3 className={styles.previewTitle}>{t('visitRequest.picksTitle')}</h3>
-                    <StakeTable matrix={matrix} today={today} />
-                    <p className={styles.picksHint}>{t('visitRequest.picksHint')}</p>
-                    <ul className={styles.pickList}>
-                      {[...sundays].sort().map((date) => {
-                        const region = multiRegion ? sundayRegions[date] : undefined
-                        const regionColor = region ? getRegionColor(region) : null
-                        const picks = wardPicks[date] ?? []
-                        const roles = plan.roles[date]
-                        return (
-                          <li key={date} className={styles.pickRow}>
-                            <span className={styles.pickDate}>
-                              {dayjs(date).format(t('visitRequest.reasonDateFormat'))}
-                              {region && regionColor && (
-                                <span
-                                  className={styles.pickRegion}
-                                  style={{ background: regionColor.bg, color: regionColor.text, borderColor: regionColor.border }}
-                                >
-                                  {regionShort(region)}
-                                </span>
-                              )}
-                            </span>
-                            <div className={styles.pickBody}>
-                              {roles?.primary && (
-                                <span className={styles.pickRoles}>
-                                  {t('visitRequest.pickRoles', {
-                                    primary: unitName(roles.primary),
-                                    backup: roles.backup ? unitName(roles.backup) : t('visitRequest.pickRolesNoBackup'),
-                                  })}
-                                </span>
-                              )}
-                              {picks.length === 0 ? (
-                                <span className={styles.pickNone}>{t('visitRequest.picksNone')}</span>
-                              ) : (
-                                <ol className={styles.pickWards}>
-                                  {picks.map((p) => {
-                                    const tone = wardRecency({ lastVisit: p.lastVisit }, today).tone
-                                    return (
-                                      <li key={p.wardId} className={styles.pickWard}>
-                                        <span className={styles.pickWardName}>{p.wardName}</span>
-                                        <span className={styles.pickUnit}>{p.unitName}</span>
-                                        <span className={clsx(styles.pickRecency, tone === 'fresh' ? styles.toneFresh : tone === 'aging' ? styles.toneAging : styles.toneStale)}>
-                                          {recencyText(p.lastVisit)}
-                                        </span>
-                                      </li>
-                                    )
-                                  })}
-                                </ol>
-                              )}
-                            </div>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </>
-                ) : (
-                  <p className={styles.previewEmpty}>
-                    {statusState === 'loading' ? t('visitRequest.sundayLoading') : t('visitRequest.picksEmpty')}
+                {fixedSeventyUid === '' && (
+                  <p className={styles.warn} role="alert">
+                    {t('visitRequest.noSeventy')}
                   </p>
                 )}
-              </section>
-            </div>
+                {seventy && regionIds.length === 0 && (
+                  <p className={styles.warn} role="alert">
+                    {t('visitRequest.noRegion')}
+                  </p>
+                )}
 
-            <div className={styles.textRow}>
-              <GuidanceField value={guidance} onChange={setGuidance} />
-              <Textarea
-                label={t('visitRequest.note')}
-                value={note}
-                rows={3}
-                placeholder={t('visitRequest.notePlaceholder')}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </div>
-            <div className={styles.createFoot}>
-              <Button onClick={handleCreate} loading={creating} disabled={!canCreate}>
-                {t('visitRequest.create')}
-              </Button>
-            </div>
-          </div>
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title={t('visitRequest.listTitle')} />
-        <CardBody>
-          {loading && <LoadingState shape="list" rows={3} />}
-          {!loading && error && <ErrorState title={t('visitRequest.loadFailed')} />}
-          {!loading && !error && requests.length === 0 && (
-            <EmptyState title={t('visitRequest.empty')} />
-          )}
-          {!loading && !error && requests.length > 0 && (
-            <div className={styles.rows}>
-              {requests.map((r) => {
-                const decided = r.sundays.filter((d) => r.decisions?.[d]).length
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    className={styles.row}
-                    onClick={() => navigate(planVisitRequestDetailPath(r.id))}
-                  >
-                    <span className={styles.rowMain}>
-                      <span className={styles.rowTitle}>{r.title}</span>
-                      <span className={styles.rowMeta}>
-                        {r.seventyName} ·{' '}
-                        {t('visitRequest.progress', {
-                          responded: r.respondedUnitIds?.length ?? 0,
-                          units: r.units.length,
-                          decided,
-                          sundays: r.sundays.length,
-                        })}
+                <div className={styles.planRow}>
+                  <fieldset className={styles.sundayField}>
+                    <legend className={styles.legend}>
+                      {t('visitRequest.sundays')}
+                      <span className={styles.count}>
+                        {t('visitRequest.sundaysHint', { count: sundays.length })}
                       </span>
-                    </span>
-                    <Badge variant={r.status === 'open' ? 'success' : 'default'}>
-                      {r.status === 'open'
-                        ? t('visitRequest.statusOpen')
-                        : t('visitRequest.statusClosed')}
-                    </Badge>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </CardBody>
-      </Card>
+                    </legend>
+                    <div className={styles.quarters} role="radiogroup" aria-label={t('visitRequest.quarter')}>
+                      {quarters.map((qt) => {
+                        const on = quarterKey(qt) === quarterKey(quarter)
+                        return (
+                          <button
+                            key={quarterKey(qt)}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            className={clsx(styles.quarterBtn, on && styles.quarterBtnOn)}
+                            onClick={() => setQuarter(qt)}
+                          >
+                            {quarterLabel(qt)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div className={styles.monthRows}>
+                      {[...new Set(offered.map((d) => d.slice(0, 7)))].map((month) => (
+                        <div key={month} className={styles.monthRow}>
+                          <span className={styles.month}>{dayjs(`${month}-01`).format(t('visitRequest.monthFormat'))}</span>
+                          <div className={styles.sundayGrid}>
+                            {offered.filter((d) => d.startsWith(month)).map((date) => {
+                        const d = dayjs(date)
+                        const on = sundays.includes(date)
+                        const kinds = busyKinds(date)
+                        const st = status[date]
+                        const partial = unitBlockText(st, unitName)
+                        const reasons = [
+                          ...unavailableReasons(date, st, t),
+                          ...(partial ? [t('visitRequest.boardUnitBlocks', { units: partial })] : []),
+                        ]
+                        const region = on && multiRegion ? sundayRegions[date] : undefined
+                        const regionColor = region ? getRegionColor(region) : null
+                        return (
+                          <span key={date} className={clsx(styles.sundayCell, multiRegion && styles.sundayCellStack)}>
+                            <button
+                              type="button"
+                              aria-pressed={on}
+                              disabled={kinds.length > 0}
+                              title={reasons.join(' / ') || undefined}
+                              className={clsx(
+                                styles.sundayChip,
+                                on && styles.sundayChipOn,
+                                kinds.length > 0 && styles.sundayChipBusy,
+                                st && Object.keys(st.unitBlocks).length > 0 && styles.sundayChipPartial,
+                              )}
+                              onClick={() => toggleSunday(date)}
+                            >
+                              <span className={styles.chipDay}>{d.format('D')}</span>
+                              {kinds.length > 0 && (
+                                <span className={styles.chipFast}>{t(`visitRequest.busyKind.${kinds[0]}`)}</span>
+                              )}
+                              {kinds.length === 0 && st?.councilRegionId && (
+                                <span className={styles.chipFast}>{t('visitRequest.councilShort')}</span>
+                              )}
+                            </button>
+                            {region && regionColor && pins[date] === region && (
+                              <span
+                                className={styles.regionTag}
+                                style={{ background: regionColor.bg, color: regionColor.text, borderColor: regionColor.border }}
+                                title={t('visitRequest.councilPinned', { region: regionName(region) })}
+                              >
+                                {regionShort(region)}
+                              </span>
+                            )}
+                            {region && regionColor && pins[date] !== region && (
+                              <button
+                                type="button"
+                                className={clsx(styles.regionTag, repeated.has(date) && styles.regionTagRepeat)}
+                                style={{ background: regionColor.bg, color: regionColor.text, borderColor: regionColor.border }}
+                                aria-label={t('visitRequest.regionSwitch', { date: d.format('M/D'), region: regionName(region) })}
+                                onClick={() => cycleRegion(date)}
+                              >
+                                {regionShort(region)}
+                              </button>
+                            )}
+                            {multiRegion && !region && <span className={styles.regionTagSpace} aria-hidden />}
+                          </span>
+                        )
+                      })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {skipped.length > 0 && (
+                      <div className={styles.reasons}>
+                        <p className={styles.reasonsTitle}>{t('visitRequest.reasonTitle')}</p>
+                        <ul className={styles.reasonList}>
+                          {skipped.map((r) => (
+                            <li key={r.date} className={clsx(r.partial && styles.reasonPartial)}>
+                              <span className={styles.reasonDate}>{dayjs(r.date).format(t('visitRequest.reasonDateFormat'))}</span>
+                              <span>{r.text}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    <p className={styles.sundayHint}>
+                      {statusState === 'loading'
+                        ? t('visitRequest.sundayLoading')
+                        : statusState === 'error'
+                          ? t('visitRequest.sundayLoadFailed')
+                          : t('visitRequest.sundaysFreeHint')}
+                    </p>
+                    {multiRegion && sundays.length > 0 && (
+                      <div className={styles.regionSummary}>
+                        <p className={styles.sundayHint}>
+                          {t('visitRequest.regionHint')}{' '}
+                          {lastRegion && `${t('visitRequest.regionLast', { region: regionName(lastRegion) })} `}
+                          {Object.keys(pins).some((d) => sundays.includes(d)) && `${t('visitRequest.councilHint')} `}
+                          {regionIds
+                            .map((id) => `${regionShort(id)} ${sundays.filter((d) => sundayRegions[d] === id).length}`)
+                            .join(' · ')}
+                        </p>
+                        {repeated.size > 0 && (
+                          <p className={styles.warn} role="alert">
+                            {t('visitRequest.regionRepeat', {
+                              dates: [...repeated].map((d) => dayjs(d).format('M/D')).join(', '),
+                            })}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    <div className={styles.sundayActions}>
+                      <Button variant="secondary" size="sm" disabled={!seventyUid} onClick={selectAllFree}>
+                        {t('visitRequest.selectAllFree')}
+                      </Button>
+                      {multiRegion && sundays.length > 1 && (
+                        <Button variant="ghost" size="sm" onClick={reRotate}>
+                          {t('visitRequest.regionRotate')}
+                        </Button>
+                      )}
+                      {sundays.length > 0 && (
+                        <Button variant="ghost" size="sm" onClick={clearSundays}>
+                          {t('visitRequest.clearSundays')}
+                        </Button>
+                      )}
+                    </div>
+                  </fieldset>
+                  <section
+                    className={clsx(styles.preview, !(wardPicks && sundays.length > 0) && styles.previewIdle)}
+                    aria-label={t('visitRequest.picksTitle')}
+                  >
+                    {wardPicks && sundays.length > 0 ? (
+                      <>
+                        <h3 className={styles.previewTitle}>{t('visitRequest.picksTitle')}</h3>
+                        <StakeTable matrix={matrix} today={today} />
+                        <p className={styles.picksHint}>{t('visitRequest.picksHint')}</p>
+                        <ul className={styles.pickList}>
+                          {[...sundays].sort().map((date) => {
+                            const region = multiRegion ? sundayRegions[date] : undefined
+                            const regionColor = region ? getRegionColor(region) : null
+                            const picks = wardPicks[date] ?? []
+                            const roles = plan.roles[date]
+                            return (
+                              <li key={date} className={styles.pickRow}>
+                                <span className={styles.pickDate}>
+                                  {dayjs(date).format(t('visitRequest.reasonDateFormat'))}
+                                  {region && regionColor && (
+                                    <span
+                                      className={styles.pickRegion}
+                                      style={{ background: regionColor.bg, color: regionColor.text, borderColor: regionColor.border }}
+                                    >
+                                      {regionShort(region)}
+                                    </span>
+                                  )}
+                                </span>
+                                <div className={styles.pickBody}>
+                                  {roles?.primary && (
+                                    <span className={styles.pickRoles}>
+                                      {t('visitRequest.pickRoles', {
+                                        primary: unitName(roles.primary),
+                                        backup: roles.backup ? unitName(roles.backup) : t('visitRequest.pickRolesNoBackup'),
+                                      })}
+                                    </span>
+                                  )}
+                                  {picks.length === 0 ? (
+                                    <span className={styles.pickNone}>{t('visitRequest.picksNone')}</span>
+                                  ) : (
+                                    <ol className={styles.pickWards}>
+                                      {picks.map((p) => {
+                                        const tone = wardRecency({ lastVisit: p.lastVisit }, today).tone
+                                        return (
+                                          <li key={p.wardId} className={styles.pickWard}>
+                                            <span className={styles.pickWardName}>{p.wardName}</span>
+                                            <span className={styles.pickUnit}>{p.unitName}</span>
+                                            <span className={clsx(styles.pickRecency, tone === 'fresh' ? styles.toneFresh : tone === 'aging' ? styles.toneAging : styles.toneStale)}>
+                                              {recencyText(p.lastVisit)}
+                                            </span>
+                                          </li>
+                                        )
+                                      })}
+                                    </ol>
+                                  )}
+                                </div>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </>
+                    ) : (
+                      <p className={styles.previewEmpty}>
+                        {statusState === 'loading' ? t('visitRequest.sundayLoading') : t('visitRequest.picksEmpty')}
+                      </p>
+                    )}
+                  </section>
+                </div>
+
+                <div className={styles.textRow}>
+                  <GuidanceField value={guidance} onChange={setGuidance} />
+                  <Textarea
+                    label={t('visitRequest.note')}
+                    value={note}
+                    rows={3}
+                    placeholder={t('visitRequest.notePlaceholder')}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                </div>
+                <div className={styles.createFoot}>
+                  <Button onClick={handleCreate} loading={creating} disabled={!canCreate}>
+                    {t('visitRequest.create')}
+                  </Button>
+                </div>
+              </div>
+            </CardBody>
+          </Card>
+        </section>
+      )}
     </div>
   )
 }

@@ -10,6 +10,7 @@ import {
   candidatesForSunday,
   prioritizeCandidates,
   requestProgress,
+  requestSummary,
   recommendUrl,
   wardRecency,
 } from './visitRequest'
@@ -179,5 +180,29 @@ describe('monthSundays', () => {
 
   it('returns nothing for no dates', () => {
     expect(monthSundays([])).toEqual([])
+  })
+})
+
+describe('requestSummary', () => {
+  const r = {
+    sundays: ['2027-01-03', '2027-01-10', '2027-01-17', '2027-01-24'],
+    units: [{ id: 'a' }, { id: 'b' }],
+    decisions: { '2027-01-10': {} },
+    respondedUnitIds: ['a', 'zzz'],
+    dueDate: '2027-01-08',
+  }
+
+  it('응답·확정을 세고, 다음 미확정 일요일과 지나간 미확정 일요일을 찾는다', () => {
+    expect(requestSummary(r, '2027-01-05')).toEqual({
+      responded: 1, units: 2, decided: 1, sundays: 4,
+      nextOpenSunday: '2027-01-17', missedSundays: 1, dueInDays: 3,
+    })
+  })
+
+  it('마감일이 지나면 음수, 없으면 null — 남은 일요일이 없으면 null', () => {
+    const s = requestSummary({ ...r, dueDate: null }, '2027-02-01')
+    expect(s.dueInDays).toBeNull()
+    expect(s.nextOpenSunday).toBeNull()
+    expect(requestSummary(r, '2027-01-10').dueInDays).toBe(-2)
   })
 })

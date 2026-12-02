@@ -1255,6 +1255,19 @@
       "stakeDecided": "이 요청에서 이미 {{count}}회 확정",
       "scheduled": "{{date}} 방문 예정 — 확정 불가",
       "note": "{{name}}: {{note}}"
+    },
+    "list": {
+      "openLabel": "받는 중인 요청",
+      "noneOpen": "받는 중인 요청이 없습니다.",
+      "new": "새 요청",
+      "hideForm": "접기",
+      "closedCount": "마감된 요청 {{count}}개",
+      "duePassed": "추천 마감 지남",
+      "dueToday": "오늘 추천 마감",
+      "dueIn": "{{date}} 마감 · D-{{days}}",
+      "allDecided": "모든 일요일 확정",
+      "nextOpen": "다음 확정할 일요일 {{date}} · 남은 {{count}}개",
+      "missed": "확정 없이 지난 일요일 {{count}}개"
     }
   }
 }
