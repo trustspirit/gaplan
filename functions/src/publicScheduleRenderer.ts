@@ -1,16 +1,14 @@
 import { onRequest } from 'firebase-functions/v2/https'
 import * as admin from 'firebase-admin'
 import { getScopeDisplayName } from './regions'
-import { createTtlCache } from './publicScheduleRendererCache'
+import { loadEntryHtml } from './hostingEntryHtml'
 import { buildPublicSchedulePayload, PublicScopeError, type FirestoreLike } from './publicSchedulePayload'
 import { buildInlineDataScript } from './publicInlineScript'
 import { PUBLIC_MAX_INSTANCES } from './publicLimits'
 
 const HOSTING_URL = 'https://gaplan-fccfe.web.app'
-const HTML_CACHE_TTL_MS = 5 * 60 * 1000
 const TITLE_CACHE_TTL_MS = 5 * 60 * 1000
 
-const indexHtmlCache = createTtlCache<string>(HTML_CACHE_TTL_MS)
 const titleCache = new Map<string, { title: string; cachedAt: number }>()
 
 function escapeAttr(s: string) {
@@ -25,32 +23,13 @@ function escapeAttr(s: string) {
  * public.html이 없으면 '/'로 물러선다 — 함수가 호스팅보다 먼저 배포되는 순간에
  * 빈 화면을 내주지 않기 위한 것이다.
  */
-async function fetchHtml(path: string): Promise<string> {
-  const r = await fetch(`${HOSTING_URL}${path}`, { signal: AbortSignal.timeout(5000) })
-  if (!r.ok) throw new Error(`${path} -> ${r.status}`)
-  return r.text()
-}
-
 async function loadIndexHtml(): Promise<string> {
-  const cached = indexHtmlCache.getFresh()
-  if (cached) return cached
-
-  try {
-    const html = await fetchHtml('/public.html').catch(() => fetchHtml('/'))
-    // 호스팅의 catch-all rewrite("**" -> /index.html)는 public.html이 실제로 없어도
-    // 200을 돌려준다 — r.ok만으로는 올바른 문서(공개 전용 엔트리)가 왔다고 증명되지
-    // 않으므로, 심어둔 마커로 직접 확인한다. 실패해도 던지지 않는다: 결국 같은
-    // index.html이라 더 나은 대안이 없다.
-    if (!html.includes('name="gaplan-entry"')) {
-      console.warn('public.html이 호스팅에 없어(또는 catch-all에 걸려) 로그인 엔트리(index.html)를 대신 서빙합니다.')
-    }
-    indexHtmlCache.set(html)
-    return html
-  } catch {
-    const stale = indexHtmlCache.getStale()
-    if (stale) return stale
-    throw new Error('index html fetch failed')
+  // 매번 받는다(hostingEntryHtml.ts) — 묶어 둔 예전 HTML은 새 릴리스에서 지워진 /assets를 가리켜 빈 화면이 된다
+  const html = await loadEntryHtml('/public.html').catch(() => loadEntryHtml('/'))
+  if (!html.includes('name="gaplan-entry"')) {
+    console.warn('public.html이 호스팅에 없어(또는 catch-all에 걸려) 로그인 엔트리(index.html)를 대신 서빙합니다.')
   }
+  return html
 }
 
 /**

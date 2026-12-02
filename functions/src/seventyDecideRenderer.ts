@@ -1,30 +1,12 @@
 import { onRequest } from 'firebase-functions/v2/https'
 import * as admin from 'firebase-admin'
-import { createTtlCache } from './publicScheduleRendererCache'
+import { loadEntryHtml, retryPageHtml } from './hostingEntryHtml'
 import { PUBLIC_MAX_INSTANCES } from './publicLimits'
 import { seventyTokenMatches, type VisitRequestDoc } from './visitRequestLogic'
 import { decideLinkMeta, decidePathParams, DEFAULT_DECIDE_META, withDecideMeta } from './decideLinkMeta'
 
 const HOSTING_URL = 'https://gaplan-fccfe.web.app'
 const ID_RE = /^[\w-]+$/
-const htmlCache = createTtlCache<string>(5 * 60 * 1000)
-
-/** 추천 링크 엔트리(recommend.html). 정적 파일이라 이 함수로 다시 들어오지 않는다 */
-async function loadRecommendHtml(): Promise<string> {
-  const cached = htmlCache.getFresh()
-  if (cached) return cached
-  try {
-    const r = await fetch(`${HOSTING_URL}/recommend.html`, { signal: AbortSignal.timeout(5000) })
-    if (!r.ok) throw new Error(`recommend.html -> ${r.status}`)
-    const html = await r.text()
-    htmlCache.set(html)
-    return html
-  } catch (e) {
-    const stale = htmlCache.getStale()
-    if (stale) return stale
-    throw e
-  }
-}
 
 /** 토큰이 맞으면 요청 제목·칠십인 이름, 아니면 null — 틀린 토큰에는 아무것도 알려 주지 않는다 */
 async function requestForLink(path: string): Promise<VisitRequestDoc | null> {
@@ -45,13 +27,12 @@ export const seventyDecideRenderer = onRequest(
   async (req, res) => {
     const lang = req.query.lang === 'en' ? 'en' : 'ko'
     const [html, request] = await Promise.all([
-      loadRecommendHtml().catch(() => null),
+      loadEntryHtml('/recommend.html').catch(() => null),
       requestForLink(req.path).catch(() => null),
     ])
     if (!html) {
       res.status(503).set('Cache-Control', 'no-store').set('Content-Type', 'text/html; charset=utf-8')
-        .send('<!doctype html><html lang="ko"><head><meta charset="UTF-8"/><title>GA Plan</title></head>' +
-          '<body><p>화면을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p></body></html>')
+        .send(retryPageHtml('GA Plan', '화면을 불러오지 못했습니다. 잠시 후 자동으로 다시 엽니다.'))
       return
     }
     const meta = request ? decideLinkMeta(request, lang) : DEFAULT_DECIDE_META
