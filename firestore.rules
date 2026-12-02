@@ -185,6 +185,8 @@ service cloud.firestore {
         && request.resource.data.unitTokens.size() > 0
         && request.resource.data.get('decisions', {}).size() == 0
         && !('respondedUnitIds' in request.resource.data)
+        // 칠십인 확정 링크 토큰은 서버(issueSeventyDecideLink)만 만든다 — 클라이언트가 고른 토큰은 짐작될 수 있다
+        && !('seventyToken' in request.resource.data)
         && request.resource.data.get('guidance', '') is string
         && request.resource.data.get('guidance', '').size() <= 500;
       allow update: if isAuth()
