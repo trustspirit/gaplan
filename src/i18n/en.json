@@ -1281,7 +1281,9 @@
       "rotate": "Replace link",
       "rotateMessage": "The current link will stop working. Copy the new link and send it to the Seventy again.",
       "rotated": "New link copied. The old link no longer works.",
-      "failed": "Could not create the link."
+      "failed": "Could not create the link.",
+      "rotatedNotCopied": "New link created (the old one no longer works), but it was not copied. Tap \"Copy link\".",
+      "createdNotCopied": "Link created, but it was not copied. Tap \"Copy link\"."
     },
     "seventyPage": {
       "title": "Confirm visits",
@@ -1293,7 +1295,8 @@
       "tabDecide": "Confirm visits",
       "tabStats": "Statistics",
       "statsPeriod": "Last 12 months",
-      "statsPriorityDesc": "Wards with a visit already planned come last; otherwise never-visited first, then the longest since the last visit."
+      "statsPriorityDesc": "Wards with a visit already planned come last; otherwise never-visited first, then the longest since the last visit.",
+      "statsWardGridDesc": "Each cell is one ward/branch; the number is its visits in the period."
     },
     "change": "Change",
     "changeTo": "Switch to this ward",

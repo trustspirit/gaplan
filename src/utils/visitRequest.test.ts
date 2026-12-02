@@ -120,6 +120,17 @@ describe('candidatesForSunday / rankCandidates', () => {
     })
     expect(ranked.find((c) => c.unitId === 'b')!.scheduledElsewhere).toBe(false)
   })
+
+  it('이 일요일에 확정된 와드라도 다른 날에도 잡혀 있으면 겹침으로 알린다', () => {
+    const ranked = prioritizeCandidates(candidatesForSunday(recs, '2027-01-10'), {
+      ...base,
+      decisions: { '2027-01-10': { unitId: 'b', wardId: 'b1', wardName: 'B1' } },
+      wardStats: { b1: { lastVisit: null, nextVisit: '2027-01-03' } },
+    })
+    const b = ranked.find((c) => c.unitId === 'b')!
+    expect(b.scheduledElsewhere).toBe(true)
+    expect(b.reasons[0]).toEqual({ kind: 'scheduled', date: '2027-01-03' })
+  })
 })
 
 describe('requestProgress', () => {

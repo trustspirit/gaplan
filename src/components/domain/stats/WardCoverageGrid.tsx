@@ -57,19 +57,27 @@ export function WardCoverageGrid({ units, onSelect }: Props) {
                   .join(' · ')
                 return (
                   <li key={w.id}>
-                    <button
-                      type="button"
-                      className={clsx(styles.cell, styles[levelOf(w.visits)])}
-                      onClick={() => onSelect?.(w)}
-                      title={label}
-                      aria-label={label}
-                    >
-                      <span className={styles.cellName}>{w.name}</span>
-                      <span className={styles.cellMeta}>
-                        {planned && <CalendarClock size={11} aria-hidden="true" />}
-                        <span className={styles.cellCount}>{w.visits}</span>
-                      </span>
-                    </button>
+                    {/* 누를 곳이 없으면(칠십인 확정 링크의 통계) 버튼이 아니라 칸이다 */}
+                    {onSelect ? (
+                      <button
+                        type="button"
+                        className={clsx(styles.cell, styles[levelOf(w.visits)])}
+                        onClick={() => onSelect(w)}
+                        title={label}
+                        aria-label={label}
+                      >
+                        {cellBody(w, planned)}
+                      </button>
+                    ) : (
+                      <div
+                        className={clsx(styles.cell, styles.staticCell, styles[levelOf(w.visits)])}
+                        title={label}
+                        aria-label={label}
+                        role="img"
+                      >
+                        {cellBody(w, planned)}
+                      </div>
+                    )}
                   </li>
                 )
               })}
@@ -78,5 +86,17 @@ export function WardCoverageGrid({ units, onSelect }: Props) {
         )
       })}
     </div>
+  )
+}
+
+function cellBody(w: WardCoverage, planned: string | null) {
+  return (
+    <>
+      <span className={styles.cellName}>{w.name}</span>
+      <span className={styles.cellMeta}>
+        {planned && <CalendarClock size={11} aria-hidden="true" />}
+        <span className={styles.cellCount}>{w.visits}</span>
+      </span>
+    </>
   )
 }

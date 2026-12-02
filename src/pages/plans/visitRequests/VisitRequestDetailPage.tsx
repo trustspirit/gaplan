@@ -213,9 +213,14 @@ export function VisitRequestDetailPage() {
     }
   }
 
-  const handleCopy = async (text: string) => {
-    if (await copyText(text)) toast.success(t('visitRequest.copied'))
-    else toast.error(t('visitRequest.copyFailed'))
+  /** 복사했으면 true. quiet면 토스트는 부른 쪽이 띄운다 */
+  const handleCopy = async (text: string, opts?: { quiet?: boolean }): Promise<boolean> => {
+    const ok = await copyText(text)
+    if (!opts?.quiet) {
+      if (ok) toast.success(t('visitRequest.copied'))
+      else toast.error(t('visitRequest.copyFailed'))
+    }
+    return ok
   }
 
   const handleStatus = async () => {

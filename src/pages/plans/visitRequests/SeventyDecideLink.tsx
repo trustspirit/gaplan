@@ -12,7 +12,8 @@ interface Props {
   /** 요청 문서의 토큰 — 없으면 아직 링크가 없다 */
   token: string | undefined
   seventyName: string
-  onCopy: (text: string) => void
+  /** 복사했으면 true. quiet면 토스트를 띄우지 않는다 */
+  onCopy: (text: string, opts?: { quiet?: boolean }) => Promise<boolean>
 }
 
 /**
@@ -29,8 +30,11 @@ export function SeventyDecideLink({ requestId, token, seventyName, onCopy }: Pro
     setBusy(true)
     try {
       const next = await issueSeventyDecideLink(requestId, rotate)
-      onCopy(seventyDecideUrl(requestId, next))
-      if (rotate) toast.success(t('visitRequest.seventyLink.rotated'))
+      // 서버를 기다린 뒤라 브라우저(특히 iOS Safari)가 복사를 막을 수 있다 — 된 경우에만 "복사했습니다"라고 말한다.
+      // 못 했으면 링크는 이미 생겼으니 "링크 복사" 버튼으로 다시 복사하라고 알린다.
+      const copied = await onCopy(seventyDecideUrl(requestId, next), { quiet: true })
+      if (copied) toast.success(t(rotate ? 'visitRequest.seventyLink.rotated' : 'visitRequest.copied'))
+      else toast.warning(t(rotate ? 'visitRequest.seventyLink.rotatedNotCopied' : 'visitRequest.seventyLink.createdNotCopied'))
       setConfirmRotate(false)
     } catch {
       toast.error(t('visitRequest.seventyLink.failed'))

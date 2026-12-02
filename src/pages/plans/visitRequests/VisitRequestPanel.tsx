@@ -493,13 +493,13 @@ export function VisitRequestPanel() {
                         </ul>
                       </div>
                     )}
-                    <p className={styles.sundayHint}>
-                      {statusState === 'loading'
-                        ? <Skeleton width="60%" height="14px" aria-label={t('visitRequest.sundayLoading')} role="status" />
-                        : statusState === 'error'
-                          ? t('visitRequest.sundayLoadFailed')
-                          : t('visitRequest.sundaysFreeHint')}
-                    </p>
+                    {statusState === 'loading' ? (
+                      <Skeleton width="60%" height="14px" aria-label={t('visitRequest.sundayLoading')} role="status" />
+                    ) : (
+                      <p className={styles.sundayHint}>
+                        {statusState === 'error' ? t('visitRequest.sundayLoadFailed') : t('visitRequest.sundaysFreeHint')}
+                      </p>
+                    )}
                     {multiRegion && sundays.length > 0 && (
                       <div className={styles.regionSummary}>
                         <p className={styles.sundayHint}>

@@ -83,10 +83,11 @@ export function prioritizeCandidates(
   const roleRank = (unitId: string) =>
     ctx.roles?.primary === unitId ? 0 : ctx.roles?.backup === unitId ? 1 : 2
   // 이 일요일 자체로 잡힌 방문(확정된 후보)은 "다른 날 잡힘"이 아니다
+  // 이 일요일에 확정된 와드의 다음 방문이 바로 이 일요일이면 그건 이 확정 자체다 — 다른 날이면 겹침이다
   const scheduledElsewhere = (c: SundayCandidate) => {
     const next = ctx.wardStats[c.wardId]?.nextVisit ?? null
     const mine = ctx.decisions[ctx.date]?.wardId === c.wardId
-    return next && !mine ? next : null
+    return next && !(mine && next === ctx.date) ? next : null
   }
 
   const enriched = candidates.map((c) => {

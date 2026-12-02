@@ -56,7 +56,7 @@ describe('WardCoverageGrid', () => {
   ]
 
   it('와드마다 칸 하나를 그리고 방문 횟수를 숫자로 적는다', () => {
-    render(<WardCoverageGrid units={units} />)
+    render(<WardCoverageGrid units={units} onSelect={() => {}} />)
     const cell = screen.getByRole('button', { name: /^녹번 와드/ })
     expect(within(cell).getByText('2')).toBeInTheDocument()
     expect(within(screen.getByRole('button', { name: /^교문 와드/ })).getByText('0')).toBeInTheDocument()
@@ -64,7 +64,12 @@ describe('WardCoverageGrid', () => {
 
   it('방문이 잡혀 있는 와드는 칸 이름에 예정일을 싣는다', () => {
     render(<WardCoverageGrid units={units} />)
-    expect(screen.getByRole('button', { name: /신촌 와드.*stats\.planned:7\.5/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /신촌 와드.*stats\.planned:7\.5/ })).toBeInTheDocument()
+  })
+
+  it('누를 곳이 없으면(칠십인 링크의 통계) 칸은 버튼이 아니다', () => {
+    render(<WardCoverageGrid units={units} />)
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
   it('같은 CC의 스테이크가 이어지면 CC 이름은 한 번만 적는다', () => {

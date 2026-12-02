@@ -18,13 +18,15 @@ interface Props {
   onSelectWard?: (ward: { name: string }) => void
   /** 우선순위 카드 설명 — 누를 수 없는 화면은 "누르면 이동" 문장을 뺀 것을 넘긴다 */
   priorityDesc?: string
+  /** 와드 칸 카드 설명 — 위와 같은 이유 */
+  wardGridDesc?: string
 }
 
 /**
  * 방문·접견 통계 본문. 로그인 통계(StatsPage)와 칠십인 확정 링크의 통계가 같이 쓴다.
  * 공개 엔트리(recommend.html)도 싣기 때문에 ui 배럴이 아니라 파일 경로로 가져온다.
  */
-export function StatsBoard({ data, onSelectWard, priorityDesc }: Props) {
+export function StatsBoard({ data, onSelectWard, priorityDesc, wardGridDesc }: Props) {
   const { t } = useTranslation()
   const summary = data?.insights.summary
   const num = (v: number | undefined, width = '48px') =>
@@ -77,7 +79,7 @@ export function StatsBoard({ data, onSelectWard, priorityDesc }: Props) {
       <Card>
         <CardHeader title={t('stats.wardGridTitle')} />
         <CardBody>
-          <p className={styles.desc}>{t('stats.wardGridDesc')}</p>
+          <p className={styles.desc}>{wardGridDesc ?? t('stats.wardGridDesc')}</p>
           {data ? <WardCoverageGrid units={data.insights.units} onSelect={onSelectWard} /> : busy('200px')}
         </CardBody>
       </Card>

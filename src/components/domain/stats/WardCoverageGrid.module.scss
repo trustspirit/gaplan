@@ -135,3 +135,8 @@
   font-size: $font-size-sm;
   color: $color-text-muted;
 }
+
+// 누를 수 없는 칸 — 버튼의 손가락 커서·hover를 쓰지 않는다
+.staticCell {
+  cursor: default;
+}

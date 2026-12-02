@@ -115,7 +115,11 @@ export default function SeventyStatsView({ requestId, token }: Link) {
         </div>
       )}
       {!(failed && !data) && (
-        <StatsBoard data={computed} priorityDesc={t('visitRequest.seventyPage.statsPriorityDesc')} />
+        <StatsBoard
+          data={computed}
+          priorityDesc={t('visitRequest.seventyPage.statsPriorityDesc')}
+          wardGridDesc={t('visitRequest.seventyPage.statsWardGridDesc')}
+        />
       )}
     </div>
   )

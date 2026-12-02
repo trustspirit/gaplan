@@ -28,10 +28,11 @@ export function StatCard({
       <p id={labelId} className={styles.label}>
         {label}
       </p>
-      <p className={styles.value}>
+      {/* div — 불러오는 중에는 value에 스켈레톤(div)이 온다 */}
+      <div className={styles.value}>
         {value}
         {unit && <span className={styles.unit}>{unit}</span>}
-      </p>
+      </div>
       {children}
       {note && <p className={clsx(styles.note, styles[tone])}>{note}</p>}
     </div>

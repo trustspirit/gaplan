@@ -20,7 +20,7 @@ vi.mock('jotai', () => ({ useAtomValue: () => null, useSetAtom: () => vi.fn(), a
 vi.mock('@/hooks/useTopBar', () => ({ useTopBar: vi.fn() }))
 vi.mock('@/hooks/useLeaders', () => ({ useLeaders: () => ({ leaders: [], loading: false }) }))
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 vi.mock('@/hooks/useVisitRequests', () => ({
   useVisitRequest: () => ({ request, recommendations, loading: false, error: false }),
 }))
@@ -141,6 +141,21 @@ describe('VisitRequestDetailPage', () => {
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/recommend\/decide\/r1\/feedface00112233feedface00112233$/))
   })
 
+  it('never claims a new link was copied when the browser refused the copy', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'))
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    vi.mocked(toast.success).mockClear()
+    request = { ...request, seventyToken: 'abcdefabcdefabcdefabcdefabcdefab' }
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'visitRequest.seventyLink.rotate' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'visitRequest.seventyLink.rotate' }))
+    await waitFor(() => expect(issueSeventyDecideLink).toHaveBeenCalledWith('r1', true))
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('visitRequest.seventyLink.rotatedNotCopied'))
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
   it('shows copy, open and replace once the request has a seventy link', () => {
     request = { ...request, seventyToken: 'abcdefabcdefabcdefabcdefabcdefab' }
     renderPage()
@@ -174,6 +189,20 @@ describe('VisitRequestDetailPage', () => {
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'visitRequest.undecide' }))
     await waitFor(() => expect(decideVisitRequestDate).toHaveBeenCalledWith('r1', '2027-01-17', null))
+  })
+
+  it('confirming one Sunday leaves another Sunday\'s open "change" view alone', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'visitRequest.change' }))
+    expect(screen.getByRole('button', { name: 'visitRequest.undecide' })).toBeInTheDocument()
+    const row = screen.getByText(/녹번 와드/).closest('li')!
+    await user.click(within(row).getByRole('button', { name: 'visitRequest.decide' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'visitRequest.decide' }))
+    await waitFor(() => expect(decideVisitRequestDate).toHaveBeenCalledWith('r1', '2027-01-10', { unitId: 'u1', wardId: 'w1' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'visitRequest.undecide' })).toBeInTheDocument()
   })
 
   it('switches a decided Sunday to another recommended ward with a "change" confirmation', async () => {

@@ -52,8 +52,9 @@ export function SundayDecisionBoard({ request, recommendations, sundayStatus, wa
   const { t } = useTranslation()
   const [pending, setPending] = useState<{ date: string; pick: DecisionPick } | null>(null)
   const [deciding, setDeciding] = useState(false)
-  // 확정할 때마다 늘린다 — 같은 와드로 다시 확정해도 행의 "변경" 영역이 닫히게
-  const [decidedTimes, setDecidedTimes] = useState(0)
+  // 일요일마다 확정할 때마다 늘린다 — 같은 와드로 다시 확정해도 그 행의 "변경" 영역이 닫히게.
+  // 일요일별로 둔다: 하나를 확정했다고 다른 일요일에서 고르던 것까지 닫으면 안 된다.
+  const [decidedTimes, setDecidedTimes] = useState<Record<string, number>>({})
   const unitById = new Map(request.units.map((u) => [u.id, u]))
   const unitName = (id: string) => unitById.get(id)?.ko ?? id
   const today = dayjs().format('YYYY-MM-DD')
@@ -75,7 +76,8 @@ export function SundayDecisionBoard({ request, recommendations, sundayStatus, wa
       await decide(pending.date, pending.pick)
       toast.success(pending.pick ? t('visitRequest.decideDone') : t('visitRequest.undecideDone'))
       setPending(null)
-      setDecidedTimes((n) => n + 1)
+      const date = pending.date
+      setDecidedTimes((prev) => ({ ...prev, [date]: (prev[date] ?? 0) + 1 }))
     } catch (e) {
       const ward = alreadyVisitingWard(e)
       toast.error(ward !== null ? t('visitRequest.alreadyVisiting', { ward }) : t('visitRequest.decideFailed'))
@@ -112,7 +114,7 @@ export function SundayDecisionBoard({ request, recommendations, sundayStatus, wa
             wardStats={wardStats}
             recencyText={recencyText}
             onDecide={(pick) => setPending({ date, pick })}
-            resetKey={decidedTimes}
+            resetKey={decidedTimes[date] ?? 0}
           />
         ))}
       </ol>

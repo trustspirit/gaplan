@@ -26,3 +26,10 @@ describe('seventyDecideParams', () => {
     expect(seventyDecideParams('/plans')).toBeNull()
   })
 })
+
+describe('malformed links', () => {
+  it('does not throw on broken percent-encoding — the page says the link is invalid instead of going blank', () => {
+    expect(recommendParams('/recommend/r1/%E0%A4%A')).toEqual({})
+    expect(seventyDecideParams('/recommend/decide/r1/%E0%A4%A')).toEqual({ requestId: 'r1', token: '' })
+  })
+})
