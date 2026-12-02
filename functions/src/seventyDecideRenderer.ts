@@ -37,8 +37,9 @@ export const seventyDecideRenderer = onRequest(
     }
     const meta = request ? decideLinkMeta(request, lang) : DEFAULT_DECIDE_META
     res.set('Content-Type', 'text/html; charset=utf-8')
-    // 토큰이 든 주소라 공유 캐시에 오래 두지 않는다 — 링크를 바꾸면 곧 예전 제목이 사라지게
-    res.set('Cache-Control', 'private, max-age=60')
+    // 브라우저도 공유 캐시도 담아 두지 않는다 — 담아 둔 문서는 새 호스팅 릴리스에서 지워진 /assets를
+    // 가리켜 빈 화면이 된다(hostingEntryHtml.ts). 토큰이 든 주소이기도 하다.
+    res.set('Cache-Control', 'no-cache')
     res.send(withDecideMeta(html, meta, `${HOSTING_URL}${req.path}`))
   },
 )

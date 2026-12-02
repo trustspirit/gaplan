@@ -134,7 +134,9 @@ export const publicScheduleRenderer = onRequest(
       .replace('</head>', () => `${inlineScript}</head>`)
 
     res.set('Content-Type', 'text/html; charset=utf-8')
-    res.set('Cache-Control', 'public, max-age=300, s-maxage=300')
+    // 브라우저는 매번 다시 묻는다(max-age=0) — 브라우저에 담긴 문서는 새 릴리스에서 지워진 /assets를 가리킬 수 있다.
+    // CDN(s-maxage)은 호스팅이 릴리스마다 비우므로 그대로 부하를 받아 준다.
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=300')
     res.send(html)
   },
 )

@@ -673,9 +673,15 @@ export const issueSeventyDecideLink = onCall(
     )
     if (denied) throw new HttpsError('permission-denied', denied)
 
-    if (request.seventyToken && req.data?.rotate !== true) return { token: request.seventyToken }
-    const token = randomBytes(16).toString('hex')
-    await ref.update({ seventyToken: token })
+    // 처음 만들기는 트랜잭션으로 — 칠십인과 집행서기가 동시에 눌러도 같은 링크를 받는다(뒤에 쓴 쪽이 앞 링크를 끊지 않게)
+    const rotate = req.data?.rotate === true
+    const token = await db.runTransaction(async (tx) => {
+      const cur = (await tx.get(ref)).data() as VisitRequestDoc | undefined
+      if (cur?.seventyToken && !rotate) return cur.seventyToken
+      const next = randomBytes(16).toString('hex')
+      tx.update(ref, { seventyToken: next })
+      return next
+    })
     return { token }
   },
 )
