@@ -248,3 +248,12 @@
   font-weight: $font-weight-semibold;
   line-height: 1.6;
 }
+
+// 확정·취소 버튼 — 보드의 다른 요소처럼 각지게, 글자 길이와 상관없이 같은 폭으로
+.sunday .actionBtn {
+  flex: none;
+  align-self: center;
+  min-width: 64px;
+  border-radius: 0;
+  font-weight: $font-weight-semibold;
+}

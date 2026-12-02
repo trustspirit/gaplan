@@ -220,7 +220,7 @@ function SundayRow({
             <span className={styles.decidedText}>
               {t('visitRequest.decidedLabel')} · {unitName(decision.unitId)} {decision.wardName}
             </span>
-            <Button variant="ghost" size="sm" onClick={() => onDecide(null)}>
+            <Button variant="secondary" size="sm" className={styles.actionBtn} onClick={() => onDecide(null)}>
               {t('visitRequest.undecide')}
             </Button>
           </>
@@ -302,7 +302,9 @@ function SundayRow({
                 ) : (
                   <Button
                     size="sm"
-                    variant={decision || !top ? 'secondary' : 'primary'}
+                    // 이미 확정된 일요일에서 바꾸는 것은 테두리 버튼, 아니면 채운 버튼 — 글자로 보이지 않게
+                    variant={decision ? 'secondary' : 'primary'}
+                    className={styles.actionBtn}
                     disabled={c.blocked}
                     onClick={() =>
                       onDecide({
@@ -349,6 +351,7 @@ function SundayRow({
           />
           <Button
             size="sm"
+            className={styles.actionBtn}
             disabled={!otherUnit || !otherWard}
             onClick={() =>
               onDecide({
