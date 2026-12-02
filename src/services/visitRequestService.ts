@@ -174,11 +174,13 @@ export async function decideVisitRequestDate(
   await fn(pick ? { requestId, date, ...pick } : { requestId, date, clear: true })
 }
 
-/** decideVisitRequestDate가 겹치는 방문 때문에 거절했으면 그 와드 이름을, 아니면 null. */
-export function alreadyVisitingWard(err: unknown): string | null {
-  const msg = err instanceof Error ? err.message : ''
-  const m = /^already-visiting:(.*)$/.exec(msg)
-  return m ? m[1] : null
+export { alreadyVisitingWard } from '@/utils/visitDecision'
+
+/** 칠십인 확정 링크의 토큰. 없으면 서버가 만들고, rotate면 새로 만들어 예전 링크를 끊는다 */
+export async function issueSeventyDecideLink(requestId: string, rotate = false): Promise<string> {
+  const fn = httpsCallable<{ requestId: string; rotate?: boolean }, { token: string }>(functions, 'issueSeventyDecideLink')
+  const res = await fn(rotate ? { requestId, rotate: true } : { requestId })
+  return res.data.token
 }
 
 /**

@@ -1,10 +1,6 @@
 import dayjs from 'dayjs'
 import { getUnitsByRegion, getWardsByUnit } from '@/constants/regions'
-import type {
-  VisitRecommendation,
-  VisitRequestDecision,
-  VisitRequestUnit,
-} from '@/types'
+import type { VisitRequestUnit } from '@/types'
 
 /** 공개 추천 링크의 경로. 라우터와 공유 버튼이 같은 문자열을 쓴다. */
 export const RECOMMEND_PATH_PREFIX = '/recommend/'
@@ -19,6 +15,18 @@ export function recommendUrl(
   origin: string = window.location.origin,
 ): string {
   return `${origin}${RECOMMEND_PATH_PREFIX}${requestId}/${token}`
+}
+
+/** 칠십인 확정 링크의 경로 앞부분 — 회장 링크와 같은 엔트리(/recommend/**)가 연다 */
+export const SEVENTY_DECIDE_PATH_PREFIX = `${RECOMMEND_PATH_PREFIX}decide/`
+
+/** 칠십인 확정 링크. 로그인 없이 그 요청의 일요일을 확정한다 */
+export function seventyDecideUrl(
+  requestId: string,
+  token: string,
+  origin: string = window.location.origin,
+): string {
+  return `${origin}${SEVENTY_DECIDE_PATH_PREFIX}${requestId}/${token}`
 }
 
 /**
@@ -47,128 +55,6 @@ export function unitsSnapshotForRegions(regionIds: string[]): VisitRequestUnit[]
       }))
       .filter((unit) => unit.wards.length > 0),
   )
-}
-
-export interface SundayCandidate {
-  unitId: string
-  wardId: string
-  wardName: string
-  submitterName: string
-  note: string
-  submittedAt: string
-}
-
-/** 한 일요일에 들어온 추천들. 스테이크마다 일요일 하나에 와드 하나뿐이라 겹치지 않는다. */
-export function candidatesForSunday(
-  recommendations: VisitRecommendation[],
-  date: string,
-): SundayCandidate[] {
-  return recommendations.flatMap((rec) =>
-    rec.picks
-      .filter((p) => p.date === date)
-      .map((p) => ({
-        unitId: rec.unitId,
-        wardId: p.wardId,
-        wardName: p.wardName,
-        submitterName: rec.submitterName,
-        note: rec.note ?? '',
-        submittedAt: rec.submittedAt,
-      })),
-  )
-}
-
-/** 후보를 위(또는 아래)로 보낸 이유 하나. 문구는 화면이 kind로 i18n(visitRequest.reason2.<kind>)에서 고른다 */
-export type CandidateReason =
-  | { kind: 'never' }
-  | { kind: 'stale'; months: number }
-  | { kind: 'aging'; months: number }
-  | { kind: 'recent' }
-  | { kind: 'primary' }
-  | { kind: 'backup' }
-  | { kind: 'stakeFirst' }
-  | { kind: 'stakeDecided'; count: number }
-  | { kind: 'scheduled'; date: string }
-
-export interface PrioritizedCandidate extends SundayCandidate {
-  /** 1부터 — 1이 먼저 방문할 와드 */
-  rank: number
-  /** 이 와드를 이 일요일에 먼저 가야 할 이유(앞쪽이 강한 이유) */
-  reasons: CandidateReason[]
-  /** 이미 다른 날 방문이 잡혀 확정할 수 없다(서버가 거절한다) */
-  blocked: boolean
-}
-
-/**
- * 칠십인 확정 화면에서 한 일요일의 후보를 방문 우선순위로 세우고 그 이유를 붙인다.
- * 순서는 제안일 뿐 — 칠십인은 어느 후보든 고를 수 있다.
- *
- * 1. 이미 방문이 잡힌 와드는 맨 아래(확정하면 서버가 거절한다).
- * 2. 이 요청에서 확정이 적은 스테이크 — 한 스테이크에 방문이 몰리지 않게.
- * 3. 와드 방문 기록 없음 → 마지막 방문이 오래된 순(통계 화면의 방문 우선순위와 같다).
- * 4. 이 일요일의 1순위 → 예비 스테이크(추천 배정).
- * 5. 먼저 낸 추천.
- */
-export function prioritizeCandidates(
-  candidates: SundayCandidate[],
-  ctx: {
-    date: string
-    decisions: Record<string, VisitRequestDecision>
-    roles?: { primary?: string; backup?: string }
-    wardStats: Record<string, { lastVisit: string | null; nextVisit: string | null }>
-    today: string
-  },
-): PrioritizedCandidate[] {
-  const decidedPerUnit = new Map<string, number>()
-  for (const [d, dec] of Object.entries(ctx.decisions)) {
-    if (d === ctx.date) continue // 이 일요일 자체의 확정은 균형에 넣지 않는다
-    decidedPerUnit.set(dec.unitId, (decidedPerUnit.get(dec.unitId) ?? 0) + 1)
-  }
-  const anyDecided = decidedPerUnit.size > 0
-  const roleRank = (unitId: string) =>
-    ctx.roles?.primary === unitId ? 0 : ctx.roles?.backup === unitId ? 1 : 2
-  // 이 일요일 자체로 잡힌 방문(확정된 후보)은 "다른 날 잡힘"이 아니다
-  const scheduledElsewhere = (c: SundayCandidate) => {
-    const next = ctx.wardStats[c.wardId]?.nextVisit ?? null
-    const mine = ctx.decisions[ctx.date]?.wardId === c.wardId
-    return next && !mine ? next : null
-  }
-
-  const enriched = candidates.map((c) => {
-    const stat = ctx.wardStats[c.wardId]
-    const recency = wardRecency(stat, ctx.today)
-    const decided = decidedPerUnit.get(c.unitId) ?? 0
-    const scheduled = scheduledElsewhere(c)
-    const reasons: CandidateReason[] = []
-    if (scheduled) reasons.push({ kind: 'scheduled', date: scheduled })
-    if (recency.tone === 'never') reasons.push({ kind: 'never' })
-    else if (recency.tone === 'stale') reasons.push({ kind: 'stale', months: Math.max(1, recency.monthsSince ?? 0) })
-    else if (recency.tone === 'aging') reasons.push({ kind: 'aging', months: Math.max(1, recency.monthsSince ?? 0) })
-    else reasons.push({ kind: 'recent' })
-    const role = roleRank(c.unitId)
-    if (role === 0) reasons.push({ kind: 'primary' })
-    else if (role === 1) reasons.push({ kind: 'backup' })
-    if (decided > 0) reasons.push({ kind: 'stakeDecided', count: decided })
-    else if (anyDecided) reasons.push({ kind: 'stakeFirst' })
-    return { c, decided, scheduled, role, lastVisit: stat?.lastVisit ?? null, reasons }
-  })
-
-  enriched.sort(
-    (a, b) =>
-      Number(!!a.scheduled) - Number(!!b.scheduled) ||
-      a.decided - b.decided ||
-      byLastVisit(a.lastVisit, b.lastVisit) ||
-      a.role - b.role ||
-      a.c.submittedAt.localeCompare(b.c.submittedAt),
-  )
-  return enriched.map((e, i) => ({ ...e.c, rank: i + 1, reasons: e.reasons, blocked: !!e.scheduled }))
-}
-
-/** 방문 기록 없음(null)이 가장 앞, 그다음 오래된 순 */
-function byLastVisit(a: string | null, b: string | null): number {
-  if (a === b) return 0
-  if (a === null) return -1
-  if (b === null) return 1
-  return a.localeCompare(b)
 }
 
 export interface RequestProgress {
@@ -278,41 +164,4 @@ export function quarterSundays({ year, q }: Quarter, today: dayjs.Dayjs = dayjs(
     if (key > todayKey) out.push(key)
   }
   return out
-}
-
-export interface RequestSummary {
-  responded: number
-  units: number
-  decided: number
-  sundays: number
-  /** 아직 확정하지 않은 일요일 중 오늘 이후 가장 가까운 날. 없으면 null */
-  nextOpenSunday: string | null
-  /** 확정하지 않은 채 지나간 일요일 수 */
-  missedSundays: number
-  /** 마감일까지 남은 날(오늘 마감이면 0, 지났으면 음수). 마감일이 없으면 null */
-  dueInDays: number | null
-}
-
-/** 요청 목록 카드에 보일 진행 상황 — 상세 화면에 들어가지 않고도 다음 할 일을 알 수 있게 */
-export function requestSummary(
-  r: {
-    sundays: string[]
-    units: { id: string }[]
-    decisions?: Record<string, unknown>
-    respondedUnitIds?: string[]
-    dueDate?: string | null
-  },
-  today: string,
-): RequestSummary {
-  const unitIds = new Set(r.units.map((u) => u.id))
-  const open = [...r.sundays].sort().filter((d) => !r.decisions?.[d])
-  return {
-    responded: new Set((r.respondedUnitIds ?? []).filter((id) => unitIds.has(id))).size,
-    units: unitIds.size,
-    decided: r.sundays.length - open.length,
-    sundays: r.sundays.length,
-    nextOpenSunday: open.find((d) => d >= today) ?? null,
-    missedSundays: open.filter((d) => d < today).length,
-    dueInDays: r.dueDate ? dayjs(r.dueDate).diff(dayjs(today), 'day') : null,
-  }
 }

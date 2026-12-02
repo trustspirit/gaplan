@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recommendParams } from './params'
+import { recommendParams, seventyDecideParams } from './params'
 
 describe('recommendParams', () => {
   it('reads the request id and token', () => {
@@ -11,5 +11,18 @@ describe('recommendParams', () => {
     expect(recommendParams('/recommend/r1')).toEqual({})
     expect(recommendParams('/recommend/r1/t/extra')).toEqual({})
     expect(recommendParams('/plans')).toEqual({})
+  })
+})
+
+describe('seventyDecideParams', () => {
+  it('reads the seventy confirm link', () => {
+    expect(seventyDecideParams('/recommend/decide/r1/abc123')).toEqual({ requestId: 'r1', token: 'abc123' })
+    expect(seventyDecideParams('/recommend/decide/r1/abc123/')).toEqual({ requestId: 'r1', token: 'abc123' })
+  })
+
+  it('is null for a president link or other paths — a president link never opens the confirm page', () => {
+    expect(seventyDecideParams('/recommend/r1/abc123')).toBeNull()
+    expect(seventyDecideParams('/recommend/decide/r1')).toBeNull()
+    expect(seventyDecideParams('/plans')).toBeNull()
   })
 })

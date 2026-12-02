@@ -15,6 +15,8 @@ import {
   validateRecommendation,
   publicVisitRequestView,
   checkDecision,
+  seventyDecideView,
+  seventyTokenMatches,
   conflictingVisitId,
   decisionScheduleId,
   wardVisitStats,
@@ -38,7 +40,7 @@ import {
 import { translateRequestTexts } from './requestTranslate'
 import { koreanTextsOf, withEnglishTexts } from './publicEnglish'
 import { translateTexts } from './textTranslate'
-import { createHash } from 'crypto'
+import { createHash, randomBytes } from 'crypto'
 
 /**
  * Anthropic 클라이언트. SDK는 번역·검토가 실제로 불릴 때만 불러온다 — 이 모듈의 다른 함수(공개 추천
@@ -390,11 +392,133 @@ export const submitVisitRecommendation = onCall(
   },
 )
 
+type DecideInput = { date?: unknown; unitId?: unknown; wardId?: unknown; clear?: unknown }
+
 /**
- * 로그인: 일요일 하나를 확정하거나(unitId·wardId), 확정을 거둔다(clear: true).
+ * 일요일 하나를 확정하거나(unitId·wardId), 확정을 거둔다(clear: true). 권한은 부르는 쪽이 이미 확인했다.
  * 확정하면 ward_visit 일정이 결정적 id로 만들어지고 — 같은 날을 다른 와드로 다시 확정하면
  * 같은 문서를 덮어쓴다 — 거두면 그 일정을 지운다. calendarSync 트리거가 캘린더를 따라간다.
+ * actorUid: 일정·확정에 남길 사람. 칠십인 확정 링크로 들어오면 그 칠십인이다(via: 'seventyLink').
  */
+async function applyDecision(
+  requestId: string,
+  reqRef: FirebaseFirestore.DocumentReference,
+  request: VisitRequestDoc,
+  data: DecideInput,
+  actorUid: string,
+  via?: 'seventyLink',
+): Promise<{ success: true; scheduleId?: string }> {
+  const db = admin.firestore()
+  const date = typeof data.date === 'string' ? data.date : ''
+  const decided = request.decisions?.[date]
+
+  if (data.clear === true) {
+    if (!(request.sundays ?? []).includes(date)) {
+      throw new HttpsError('invalid-argument', 'Date is not part of this request')
+    }
+    const batch = db.batch()
+    // 확정이 가리키는 일정을 지운다. 그 일정이 이미 다른 날로 옮겨졌으면 건드리지 않는다 —
+    // 그건 이제 이 일요일의 확정이 아니라 칠십인이 따로 잡은 방문이다.
+    if (decided?.scheduleId && ID_RE.test(decided.scheduleId)) {
+      const ref = db.collection('schedules').doc(decided.scheduleId)
+      const cur = await ref.get()
+      if (cur.exists && cur.data()!.date === date) batch.delete(ref)
+    }
+    batch.update(reqRef, { [`decisions.${date}`]: admin.firestore.FieldValue.delete() })
+    await batch.commit()
+    return { success: true }
+  }
+
+  const check = checkDecision(await withTrustedUnits(request), data)
+  if (!check.ok) throw new HttpsError(check.code, check.message)
+
+  // 이 일요일의 일정 자리는 결정적 id다. 다만 그 자리의 일정이 일정 화면에서 다른 날로 옮겨져
+  // 있으면 덮어쓰지 않고 새 문서를 쓴다 — 덮어쓰면 옮겨 둔 방문이 이 날로 끌려온다.
+  // 이미 이 날 확정이 있으면 그 일정을 다시 쓴다(와드만 바꾸는 재확정).
+  const reuseId = decided?.scheduleId && ID_RE.test(decided.scheduleId)
+    ? decided.scheduleId
+    : decisionScheduleId(requestId, date)
+  let scheduleRef = db.collection('schedules').doc(reuseId)
+  let existing = await scheduleRef.get()
+  if (existing.exists && existing.data()!.date !== date && existing.data()!.status !== 'cancelled') {
+    scheduleRef = db.collection('schedules').doc()
+    existing = await scheduleRef.get()
+  }
+  const scheduleId = scheduleRef.id
+
+  // 같은 칠십인이 그날 이미 다른 방문을 잡아 두었으면 막는다 — 한 일요일에 두 와드는 갈 수 없다.
+  const sameDay = await db.collection('schedules')
+    .where('seventyUid', '==', request.seventyUid)
+    .where('date', '==', date)
+    .get()
+  const conflict = conflictingVisitId(
+    sameDay.docs.map((d) => ({ id: d.id, type: d.data().type, status: d.data().status })),
+    scheduleId,
+  )
+  if (conflict) {
+    const c = sameDay.docs.find((d) => d.id === conflict)!.data()
+    throw new HttpsError(
+      'failed-precondition',
+      `already-visiting:${c.wardName ?? ''}`,
+    )
+  }
+
+  const presidentQ = await db.collection('users')
+    .where('role', '==', 'president')
+    .where('unitId', '==', check.unit.id)
+    .limit(1)
+    .get()
+  const presidentUid = presidentQ.empty ? null : presidentQ.docs[0].id
+
+  // 이미 확정돼 있던 일정의 시각은 유지한다 — 칠십인이 일정 화면에서 시각을 고친 뒤
+  // 와드만 바꿔 다시 확정해도 고친 시각이 기본값으로 돌아가지 않게.
+  const startTime = existing.exists ? existing.data()!.startTime ?? DEFAULT_START : DEFAULT_START
+  const endTime = existing.exists ? existing.data()!.endTime ?? DEFAULT_END : DEFAULT_END
+
+  const batch = db.batch()
+  batch.set(scheduleRef, {
+    type: 'ward_visit',
+    seventyUid: request.seventyUid,
+    unitId: check.unit.id,
+    wardName: check.ward.ko,
+    wardId: check.ward.id,
+    presidentUid,
+    date,
+    startTime,
+    endTime,
+    status: 'confirmed',
+    notes: null,
+    zoomLink: null,
+    customTitle: null,
+    location: resolveScheduleLocation({
+      type: 'ward_visit',
+      unitId: check.unit.id,
+      wardName: check.ward.ko,
+      zoomLink: null,
+      location: null,
+    }),
+    visitRequestId: requestId,
+    createdBy: actorUid,
+    confirmedAt: admin.firestore.FieldValue.serverTimestamp(),
+    ...(existing.exists ? {} : { createdAt: admin.firestore.FieldValue.serverTimestamp() }),
+  }, { merge: true })
+  batch.update(reqRef, {
+    [`decisions.${date}`]: {
+      unitId: check.unit.id,
+      wardId: check.ward.id,
+      wardName: check.ward.ko,
+      scheduleId,
+      decidedBy: actorUid,
+      decidedAt: new Date().toISOString(),
+      ...(via ? { decidedVia: via } : {}),
+    },
+  })
+  await batch.commit()
+
+  return { success: true, scheduleId }
+}
+
+/** 로그인: 칠십인·담당 집행서기·관리자가 일요일 하나를 확정하거나 거둔다(applyDecision). */
 export const decideVisitRequestDate = onCall(
   PUBLIC_HTTP_OPTS,
   async (req: CallableRequest<{
@@ -427,112 +551,98 @@ export const decideVisitRequestDate = onCall(
     )
     if (denied) throw new HttpsError('permission-denied', denied)
 
-    const date = typeof data.date === 'string' ? data.date : ''
-    const decided = request.decisions?.[date]
+    return applyDecision(requestId, reqRef, request, data, callerUid)
+  },
+)
 
-    if (data.clear === true) {
-      if (!(request.sundays ?? []).includes(date)) {
-        throw new HttpsError('invalid-argument', 'Date is not part of this request')
-      }
-      const batch = db.batch()
-      // 확정이 가리키는 일정을 지운다. 그 일정이 이미 다른 날로 옮겨졌으면 건드리지 않는다 —
-      // 그건 이제 이 일요일의 확정이 아니라 칠십인이 따로 잡은 방문이다.
-      if (decided?.scheduleId && ID_RE.test(decided.scheduleId)) {
-        const ref = db.collection('schedules').doc(decided.scheduleId)
-        const cur = await ref.get()
-        if (cur.exists && cur.data()!.date === date) batch.delete(ref)
-      }
-      batch.update(reqRef, { [`decisions.${date}`]: admin.firestore.FieldValue.delete() })
-      await batch.commit()
-      return { success: true }
+/**
+ * 칠십인 확정 링크(`/recommend/decide/{requestId}/{token}`)의 요청을 연다. 회장 링크(openRequest)처럼
+ * id로 문서를 집은 뒤 토큰을 비교하고, 없는 문서와 틀린 토큰을 같은 오류로 돌려준다.
+ */
+async function openSeventyRequest(requestId: unknown, token: unknown) {
+  if (typeof requestId !== 'string' || !ID_RE.test(requestId)) {
+    throw new HttpsError('permission-denied', 'Invalid link')
+  }
+  const ref = admin.firestore().collection('visitRequests').doc(requestId)
+  const snap = await ref.get()
+  if (!snap.exists) throw new HttpsError('permission-denied', 'Invalid link')
+  const raw = snap.data() as VisitRequestDoc
+  if (!raw.seventyUid || !seventyTokenMatches(raw, token)) {
+    throw new HttpsError('permission-denied', 'Invalid link')
+  }
+  return { ref, raw, requestId }
+}
+
+/**
+ * 칠십인 확정 링크: 로그인 확정 화면과 같은 값(추천·메모·1순위/예비·일요일 상황·와드 방문 기록).
+ * 링크는 칠십인 본인에게 보내는 것이라 일정 제목까지 준다.
+ */
+export const getVisitRequestForSeventy = onCall(
+  { ...PUBLIC_HTTP_OPTS, maxInstances: PUBLIC_MAX_INSTANCES },
+  async (req: CallableRequest<{ requestId?: unknown; token?: unknown }>) => {
+    const { ref, raw } = await openSeventyRequest(req.data?.requestId, req.data?.token)
+    const seventyUid = raw.seventyUid!
+    const scope = seventyScope(seventyUid)
+    const request = await withTrustedUnits(raw, scope)
+    const sundays = request.sundays ?? []
+    const [recSnap, sundayStatus, wardStats] = await Promise.all([
+      ref.collection('recommendations').get(),
+      loadSundayStatus(seventyUid, sundays, decidedScheduleIds(request), { scope }),
+      seventyWardStats(seventyUid, scope),
+    ])
+    return {
+      ...seventyDecideView(request, recSnap.docs.map((d) => d.data() as RecommendationDoc)),
+      sundayStatus,
+      wardStats,
     }
+  },
+)
 
-    const check = checkDecision(await withTrustedUnits(request), data)
-    if (!check.ok) throw new HttpsError(check.code, check.message)
+/** 칠십인 확정 링크: 일요일 하나를 확정하거나 거둔다. 확정한 사람은 그 칠십인으로 남는다. */
+export const decideVisitRequestBySeventy = onCall(
+  { ...PUBLIC_HTTP_OPTS, maxInstances: PUBLIC_MAX_INSTANCES },
+  async (req: CallableRequest<{
+    requestId?: unknown
+    token?: unknown
+    date?: unknown
+    unitId?: unknown
+    wardId?: unknown
+    clear?: unknown
+  }>) => {
+    const data = req.data ?? {}
+    const { ref, raw, requestId } = await openSeventyRequest(data.requestId, data.token)
+    return applyDecision(requestId as string, ref, raw, data, raw.seventyUid!, 'seventyLink')
+  },
+)
 
-    // 이 일요일의 일정 자리는 결정적 id다. 다만 그 자리의 일정이 일정 화면에서 다른 날로 옮겨져
-    // 있으면 덮어쓰지 않고 새 문서를 쓴다 — 덮어쓰면 옮겨 둔 방문이 이 날로 끌려온다.
-    // 이미 이 날 확정이 있으면 그 일정을 다시 쓴다(와드만 바꾸는 재확정).
-    const reuseId = decided?.scheduleId && ID_RE.test(decided.scheduleId)
-      ? decided.scheduleId
-      : decisionScheduleId(requestId, date)
-    let scheduleRef = db.collection('schedules').doc(reuseId)
-    let existing = await scheduleRef.get()
-    if (existing.exists && existing.data()!.date !== date && existing.data()!.status !== 'cancelled') {
-      scheduleRef = db.collection('schedules').doc()
-      existing = await scheduleRef.get()
+/**
+ * 로그인(칠십인·담당 집행서기·관리자): 칠십인 확정 링크의 토큰을 받는다. 없으면 만들고,
+ * rotate면 새로 만들어 예전 링크를 끊는다. 토큰은 서버가 만든다 — 규칙은 클라이언트가 쓰지 못하게 둔다.
+ */
+export const issueSeventyDecideLink = onCall(
+  PUBLIC_HTTP_OPTS,
+  async (req: CallableRequest<{ requestId?: unknown; rotate?: unknown }>) => {
+    if (!req.auth) throw new HttpsError('unauthenticated', 'Login required')
+    const requestId = req.data?.requestId
+    if (typeof requestId !== 'string' || !ID_RE.test(requestId)) {
+      throw new HttpsError('invalid-argument', 'Invalid requestId')
     }
-    const scheduleId = scheduleRef.id
-
-    // 같은 칠십인이 그날 이미 다른 방문을 잡아 두었으면 막는다 — 한 일요일에 두 와드는 갈 수 없다.
-    const sameDay = await db.collection('schedules')
-      .where('seventyUid', '==', request.seventyUid)
-      .where('date', '==', date)
-      .get()
-    const conflict = conflictingVisitId(
-      sameDay.docs.map((d) => ({ id: d.id, type: d.data().type, status: d.data().status })),
-      scheduleId,
+    const db = admin.firestore()
+    const ref = db.collection('visitRequests').doc(requestId)
+    const [callerSnap, reqSnap] = await Promise.all([db.collection('users').doc(req.auth.uid).get(), ref.get()])
+    if (!reqSnap.exists) throw new HttpsError('not-found', 'Request not found')
+    const caller = callerSnap.data() ?? {}
+    const request = reqSnap.data() as VisitRequestDoc
+    const denied = confirmDeniedReason(
+      { role: caller.role, uid: req.auth.uid, assignedSeventyUid: caller.assignedSeventyUid },
+      request.seventyUid,
     )
-    if (conflict) {
-      const c = sameDay.docs.find((d) => d.id === conflict)!.data()
-      throw new HttpsError(
-        'failed-precondition',
-        `already-visiting:${c.wardName ?? ''}`,
-      )
-    }
+    if (denied) throw new HttpsError('permission-denied', denied)
 
-    const presidentQ = await db.collection('users')
-      .where('role', '==', 'president')
-      .where('unitId', '==', check.unit.id)
-      .limit(1)
-      .get()
-    const presidentUid = presidentQ.empty ? null : presidentQ.docs[0].id
-
-    // 이미 확정돼 있던 일정의 시각은 유지한다 — 칠십인이 일정 화면에서 시각을 고친 뒤
-    // 와드만 바꿔 다시 확정해도 고친 시각이 기본값으로 돌아가지 않게.
-    const startTime = existing.exists ? existing.data()!.startTime ?? DEFAULT_START : DEFAULT_START
-    const endTime = existing.exists ? existing.data()!.endTime ?? DEFAULT_END : DEFAULT_END
-
-    const batch = db.batch()
-    batch.set(scheduleRef, {
-      type: 'ward_visit',
-      seventyUid: request.seventyUid,
-      unitId: check.unit.id,
-      wardName: check.ward.ko,
-      wardId: check.ward.id,
-      presidentUid,
-      date,
-      startTime,
-      endTime,
-      status: 'confirmed',
-      notes: null,
-      zoomLink: null,
-      customTitle: null,
-      location: resolveScheduleLocation({
-        type: 'ward_visit',
-        unitId: check.unit.id,
-        wardName: check.ward.ko,
-        zoomLink: null,
-        location: null,
-      }),
-      visitRequestId: requestId,
-      createdBy: callerUid,
-      confirmedAt: admin.firestore.FieldValue.serverTimestamp(),
-      ...(existing.exists ? {} : { createdAt: admin.firestore.FieldValue.serverTimestamp() }),
-    }, { merge: true })
-    batch.update(reqRef, {
-      [`decisions.${date}`]: {
-        unitId: check.unit.id,
-        wardId: check.ward.id,
-        wardName: check.ward.ko,
-        scheduleId,
-        decidedBy: callerUid,
-        decidedAt: new Date().toISOString(),
-      },
-    })
-    await batch.commit()
-
-    return { success: true, scheduleId }
+    if (request.seventyToken && req.data?.rotate !== true) return { token: request.seventyToken }
+    const token = randomBytes(16).toString('hex')
+    await ref.update({ seventyToken: token })
+    return { token }
   },
 )
 

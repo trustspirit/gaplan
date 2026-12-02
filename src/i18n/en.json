@@ -1271,6 +1271,24 @@
       "allDecided": "Every Sunday confirmed",
       "nextOpen": "Next to confirm {{date}} · {{count}} left",
       "missed": "{{count}} Sundays passed unconfirmed"
+    },
+    "seventyLink": {
+      "title": "Seventy's confirm link",
+      "hint": "Elder {{name}} can open this link without signing in and confirm each Sunday. Send it only to the Seventy.",
+      "create": "Create and copy link",
+      "copy": "Copy link",
+      "open": "Open",
+      "rotate": "Replace link",
+      "rotateMessage": "The current link will stop working. Copy the new link and send it to the Seventy again.",
+      "rotated": "New link copied. The old link no longer works.",
+      "failed": "Could not create the link."
+    },
+    "seventyPage": {
+      "title": "Confirm visits",
+      "intro": "For each Sunday, wards recommended by presidents are listed in visit priority. Confirming one creates the ward visit right away.",
+      "invalid": "This link is invalid or has been replaced. Ask your executive secretary for a new link.",
+      "loadFailed": "Could not load the request.",
+      "retry": "Try again"
     }
   }
 }

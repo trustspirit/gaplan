@@ -4,3 +4,10 @@ export function recommendParams(pathname: string): { requestId?: string; token?:
   if (!m) return {}
   return { requestId: decodeURIComponent(m[1]), token: decodeURIComponent(m[2]) }
 }
+
+/** 칠십인 확정 링크 `/recommend/decide/{requestId}/{token}`. 아니면 null */
+export function seventyDecideParams(pathname: string): { requestId: string; token: string } | null {
+  const m = pathname.match(/^\/recommend\/decide\/([^/]+)\/([^/]+)\/?$/)
+  if (!m) return null
+  return { requestId: decodeURIComponent(m[1]), token: decodeURIComponent(m[2]) }
+}

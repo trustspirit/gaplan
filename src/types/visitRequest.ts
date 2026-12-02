@@ -1,4 +1,5 @@
 import type { RequestEnglish } from '../../functions/src/requestEnglish'
+import type { SundayStatus } from '../../functions/src/visitSundayAvailability'
 /**
  * 방문 추천 요청. 칠십인(또는 담당 집행서기·관리자)이 방문 가능한 일요일을 골라 만들고,
  * 공개 링크 하나를 모든 스테이크/지방부 회장에게 공유한다. 회장들은 로그인 없이 일요일마다
@@ -58,6 +59,8 @@ export interface VisitRequest {
    * 회장 링크에는 가지 않는다(공개 응답은 필드를 골라 담는다).
    */
   unitSundayRoles?: Record<string, { primary?: string; backup?: string }>
+  /** 칠십인 확정 링크의 토큰 — 서버(issueSeventyDecideLink)만 만든다. 없으면 아직 링크가 없다 */
+  seventyToken?: string
   status: VisitRequestStatus
   units: VisitRequestUnit[]
   /**
@@ -142,4 +145,22 @@ export interface WardVisitStat {
   lastVisit: string | null
   nextVisit: string | null
   count12m: number
+}
+
+/** 칠십인 확정 링크가 받는 요청 정보(getVisitRequestForSeventy). 로그인 확정 화면과 같은 값이다 */
+export interface SeventyDecideRequest {
+  title: string
+  seventyName: string
+  dueDate: string | null
+  status: VisitRequestStatus
+  sundays: string[]
+  units: VisitRequestUnit[]
+  sundayRegions: Record<string, string>
+  regions: VisitRequestRegion[]
+  unitSundays?: Record<string, string[]>
+  unitSundayRoles: Record<string, { primary?: string; backup?: string }>
+  decisions: Record<string, VisitRequestDecision>
+  recommendations: VisitRecommendation[]
+  sundayStatus: Record<string, SundayStatus>
+  wardStats: Record<string, WardVisitStat>
 }

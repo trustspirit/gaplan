@@ -54,6 +54,11 @@ export interface VisitRequestDoc {
   unitSundays?: Record<string, string[]>
   /** 추천 배정의 1순위·예비 스테이크(date -> roles). 칠십인 화면 전용 — 공개 응답에 넣지 않는다 */
   unitSundayRoles?: Record<string, { primary?: string; backup?: string }>
+  /**
+   * 칠십인 확정 링크(`/recommend/decide/{id}/{token}`)의 토큰. 로그인 없이 그 요청의 일요일을 확정한다.
+   * 서버(issueSeventyDecideLink)만 만들고 바꾼다 — 바꾸면 예전 링크는 끊긴다.
+   */
+  seventyToken?: string
 }
 
 /**
@@ -417,4 +422,45 @@ export function publicSundayStatusForUnit(
       },
     ]),
   )
+}
+
+/** 칠십인 확정 링크의 토큰이 맞는가 */
+export function seventyTokenMatches(request: VisitRequestDoc, token: unknown): boolean {
+  return tokenMatches(request.seventyToken, token)
+}
+
+/**
+ * 칠십인 확정 링크가 받는 요청 정보 — 로그인 확정 화면이 쓰는 값과 같은 모양. 링크는 칠십인 본인에게
+ * 보내는 것이라 추천 메모·1순위/예비까지 준다. 다른 링크의 토큰·uid·만든 사람은 뺀다.
+ */
+export function seventyDecideView(request: VisitRequestDoc, recommendations: RecommendationDoc[]) {
+  const unitIds = new Set((request.units ?? []).map((u) => u.id))
+  return {
+    title: request.title ?? '',
+    seventyName: request.seventyName ?? '',
+    dueDate: request.dueDate ?? null,
+    status: request.status === 'open' ? 'open' : 'closed',
+    sundays: [...(request.sundays ?? [])].sort(),
+    units: request.units ?? [],
+    sundayRegions: request.sundayRegions ?? {},
+    regions: (request.regions ?? []).map((r) => ({ id: r.id, name: r.name })),
+    unitSundays: request.unitSundays,
+    unitSundayRoles: request.unitSundayRoles ?? {},
+    decisions: Object.fromEntries(
+      Object.entries(request.decisions ?? {}).map(([date, d]) => [
+        date,
+        { unitId: d.unitId, wardId: d.wardId, wardName: d.wardName },
+      ]),
+    ),
+    // 요청에 실린(믿을 수 있는) 스테이크의 추천만
+    recommendations: recommendations
+      .filter((r) => unitIds.has(r.unitId))
+      .map((r) => ({
+        unitId: r.unitId,
+        submitterName: r.submitterName,
+        note: r.note ?? '',
+        picks: r.picks,
+        submittedAt: r.submittedAt,
+      })),
+  }
 }

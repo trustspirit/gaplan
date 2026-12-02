@@ -13,6 +13,8 @@ import {
   publicSundayStatusForUnit,
   sundaysForUnit,
   type VisitRequestDoc,
+  seventyTokenMatches,
+  seventyDecideView,
 } from './visitRequestLogic'
 
 function request(partial: Partial<VisitRequestDoc> = {}): VisitRequestDoc {
@@ -436,5 +438,43 @@ describe('validateRecommendation — 막힌 일요일', () => {
       () => true,
     )
     expect(r.ok).toBe(true)
+  })
+})
+
+describe('칠십인 확정 링크', () => {
+  const doc = {
+    title: '1월 방문',
+    seventyUid: 'uid-secret',
+    seventyName: '김칠십',
+    sundays: ['2027-01-17', '2027-01-10'],
+    status: 'open',
+    seventyToken: 'abcdef0123456789abcdef0123456789',
+    unitTokens: { u1: '0123456789abcdef' },
+    units: [{ id: 'u1', ko: 'A', en: 'A', wards: [{ id: 'w1', ko: 'W1', en: 'W1' }] }],
+    unitSundayRoles: { '2027-01-10': { primary: 'u1' } },
+    decisions: { '2027-01-17': { unitId: 'u1', wardId: 'w1', wardName: 'W1', scheduleId: 'vr_x' } },
+  }
+
+  it('칠십인 토큰만 맞는다 — 스테이크 토큰·빈 값·형식이 틀린 값은 아니다', () => {
+    expect(seventyTokenMatches(doc, 'abcdef0123456789abcdef0123456789')).toBe(true)
+    expect(seventyTokenMatches(doc, '0123456789abcdef')).toBe(false)
+    expect(seventyTokenMatches(doc, undefined)).toBe(false)
+    expect(seventyTokenMatches({ ...doc, seventyToken: undefined }, undefined)).toBe(false)
+    expect(seventyTokenMatches({ ...doc, seventyToken: 'not-hex' }, 'not-hex')).toBe(false)
+  })
+
+  it('보기에는 토큰·uid·일정 id가 없고, 메모와 1순위/예비는 있다', () => {
+    const view = seventyDecideView(doc, [
+      { unitId: 'u1', submitterName: '홍', note: '꼭', picks: [{ date: '2027-01-10', wardId: 'w1', wardName: 'W1' }], submittedAt: 't' },
+      { unitId: 'zzz', submitterName: '남', picks: [], submittedAt: 't' },
+    ])
+    const json = JSON.stringify(view)
+    expect(json).not.toContain('abcdef0123456789abcdef0123456789')
+    expect(json).not.toContain('0123456789abcdef')
+    expect(json).not.toContain('uid-secret')
+    expect(json).not.toContain('vr_x')
+    expect(view.sundays).toEqual(['2027-01-10', '2027-01-17'])
+    expect(view.recommendations.map((r) => [r.unitId, r.note])).toEqual([['u1', '꼭']])
+    expect(view.unitSundayRoles).toEqual({ '2027-01-10': { primary: 'u1' } })
   })
 })

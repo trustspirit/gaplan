@@ -7,13 +7,12 @@ import {
   upcomingQuarters,
   quarterKey,
   unitsSnapshotForRegions,
-  candidatesForSunday,
-  prioritizeCandidates,
   requestProgress,
-  requestSummary,
   recommendUrl,
   wardRecency,
 } from './visitRequest'
+import { candidatesForSunday, prioritizeCandidates } from './visitDecision'
+import { requestSummary } from './visitRequestSummary'
 import type { VisitRecommendation } from '@/types'
 
 describe('upcomingSundays', () => {

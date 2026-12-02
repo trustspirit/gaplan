@@ -1,0 +1,85 @@
+import { render, screen, within, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { SeventyDecideRequest } from '@/types'
+import SeventyDecidePage from './SeventyDecidePage'
+
+const getMock = vi.fn()
+const decideMock = vi.fn()
+
+vi.mock('@/services/publicFunctions', () => ({
+  publicCallable: (name: string) => (name === 'getVisitRequestForSeventy' ? getMock : decideMock),
+}))
+vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (k: string, o?: Record<string, unknown>) => (o ? `${k}:${JSON.stringify(o)}` : k),
+    i18n: { language: 'ko' },
+  }),
+}))
+
+function data(over: Partial<SeventyDecideRequest> = {}): SeventyDecideRequest {
+  return {
+    title: '1월 방문',
+    seventyName: '김칠십',
+    dueDate: null,
+    status: 'open',
+    sundays: ['2027-01-10'],
+    units: [
+      { id: 'u1', ko: '서울 스테이크', en: 'S', wards: [{ id: 'w1', ko: '녹번 와드', en: 'N' }] },
+      { id: 'u2', ko: '서울동 스테이크', en: 'E', wards: [{ id: 'w2', ko: '교문 와드', en: 'G' }] },
+    ],
+    sundayRegions: {},
+    regions: [],
+    unitSundayRoles: { '2027-01-10': { primary: 'u2', backup: 'u1' } },
+    decisions: {},
+    recommendations: [
+      { unitId: 'u1', submitterName: '홍', submittedAt: '2026-11-01', picks: [{ date: '2027-01-10', wardId: 'w1', wardName: '녹번 와드' }] },
+      { unitId: 'u2', submitterName: '김', note: '꼭 부탁', submittedAt: '2026-11-02', picks: [{ date: '2027-01-10', wardId: 'w2', wardName: '교문 와드' }] },
+    ],
+    sundayStatus: {},
+    wardStats: { w1: { lastVisit: '2026-10-01', nextVisit: null, count12m: 1 } },
+    ...over,
+  }
+}
+
+beforeEach(() => {
+  getMock.mockReset()
+  decideMock.mockReset()
+})
+
+describe('SeventyDecidePage', () => {
+  it('shows the board in priority order with reasons, without signing in', async () => {
+    getMock.mockResolvedValue({ data: data() })
+    render(<SeventyDecidePage requestId="r1" token="abc" />)
+    const list = await screen.findByRole('list', { name: 'visitRequest.priority.listLabel' })
+    expect(getMock).toHaveBeenCalledWith({ requestId: 'r1', token: 'abc' })
+    const rows = within(list).getAllByRole('listitem').filter((li) => li.parentElement === list)
+    expect(rows[0]).toHaveTextContent('교문 와드')
+    expect(rows[0]).toHaveTextContent('visitRequest.priority.never')
+    expect(rows[0]).toHaveTextContent('꼭 부탁')
+    expect(rows[1]).toHaveTextContent('녹번 와드')
+  })
+
+  it('confirms through the link and reloads', async () => {
+    const user = userEvent.setup()
+    getMock.mockResolvedValue({ data: data() })
+    decideMock.mockResolvedValue({ data: { success: true } })
+    render(<SeventyDecidePage requestId="r1" token="abc" />)
+    const list = await screen.findByRole('list', { name: 'visitRequest.priority.listLabel' })
+    const first = within(list).getAllByRole('listitem')[0]
+    await user.click(within(first).getByRole('button', { name: 'visitRequest.decide' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'visitRequest.decide' }))
+    await waitFor(() =>
+      expect(decideMock).toHaveBeenCalledWith({ requestId: 'r1', token: 'abc', date: '2027-01-10', unitId: 'u2', wardId: 'w2' }),
+    )
+    await waitFor(() => expect(getMock).toHaveBeenCalledTimes(2))
+  })
+
+  it('says the link is invalid when the server refuses the token', async () => {
+    getMock.mockRejectedValue({ code: 'functions/permission-denied' })
+    render(<SeventyDecidePage requestId="r1" token="bad" />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('visitRequest.seventyPage.invalid')
+    expect(screen.queryByRole('button', { name: 'visitRequest.seventyPage.retry' })).not.toBeInTheDocument()
+  })
+})

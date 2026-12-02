@@ -36,5 +36,5 @@ export { kakaoTokenRefresh } from './kakaoTokenRefresh'
 export {
   getVisitRequestPublic, submitVisitRecommendation, decideVisitRequestDate, visitRequestScheduleSync,
   getVisitSundayStatus, reviewVisitPlan, translateShareTemplate,
-  translateVisitRequest,
+  translateVisitRequest, getVisitRequestForSeventy, decideVisitRequestBySeventy, issueSeventyDecideLink,
 } from './visitRequests'

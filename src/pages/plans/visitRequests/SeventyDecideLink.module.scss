@@ -1,0 +1,58 @@
+@use '@/styles/variables' as *;
+
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-2 $space-4;
+  margin-bottom: $space-3;
+  padding: $space-3;
+  border: 1px solid $color-primary-border;
+  background: $color-primary-weak;
+}
+
+.text {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-1;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text;
+}
+
+.hint {
+  font-size: $font-size-xs;
+  color: $neutral-600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2;
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-1;
+  min-height: 32px;
+  padding: 0 $space-2;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-primary;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

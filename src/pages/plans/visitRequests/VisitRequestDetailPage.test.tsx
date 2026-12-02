@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { toast } from 'sonner'
 import type { VisitRecommendation, VisitRequest } from '@/types'
-import { decideVisitRequestDate, ensureUnitTokens, fetchSundayStatus, setUnitSundayPlan, setUnitSundays } from '@/services/visitRequestService'
+import { decideVisitRequestDate, issueSeventyDecideLink, ensureUnitTokens, fetchSundayStatus, setUnitSundayPlan, setUnitSundays } from '@/services/visitRequestService'
 import { VisitRequestDetailPage } from './VisitRequestDetailPage'
 
 let request: VisitRequest
@@ -36,6 +36,7 @@ vi.mock('@/services/visitRequestService', async (importOriginal) => {
     setUnitSundayPlan: vi.fn().mockResolvedValue(undefined),
     fetchSundayStatus: vi.fn().mockResolvedValue({ status: {}, lastVisitRegion: null }),
     updateVisitRequestText: vi.fn(),
+    issueSeventyDecideLink: vi.fn().mockResolvedValue('feedface00112233feedface00112233'),
   }
 })
 
@@ -128,6 +129,27 @@ describe('VisitRequestDetailPage', () => {
     expect(first).toHaveTextContent('감독 새로 부름')
     expect(second).toHaveTextContent('녹번 와드')
     expect(second).toHaveTextContent('visitRequest.priority.backup')
+  })
+
+  it('creates the seventy confirm link and copies it; an existing link can be copied or opened', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'visitRequest.seventyLink.create' }))
+    await waitFor(() => expect(issueSeventyDecideLink).toHaveBeenCalledWith('r1', false))
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/recommend\/decide\/r1\/feedface00112233feedface00112233$/))
+  })
+
+  it('shows copy, open and replace once the request has a seventy link', () => {
+    request = { ...request, seventyToken: 'abcdefabcdefabcdefabcdefabcdefab' }
+    renderPage()
+    expect(screen.getByRole('link', { name: 'visitRequest.seventyLink.open' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/recommend\/decide\/r1\/abcdefabcdefabcdefabcdefabcdefab$/),
+    )
+    expect(screen.getByRole('button', { name: 'visitRequest.seventyLink.rotate' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'visitRequest.seventyLink.create' })).not.toBeInTheDocument()
   })
 
   it('confirms a candidate only after the confirm sheet', async () => {
