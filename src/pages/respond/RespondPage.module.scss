@@ -182,12 +182,9 @@ $respond-page-bg: $neutral-50;
 }
 
 .loadingBox {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-  font-size: 14px;
-  color: $neutral-500;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: $space-5 $space-4;
 }
 
 .successBox {

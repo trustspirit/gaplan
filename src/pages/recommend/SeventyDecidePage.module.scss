@@ -19,6 +19,11 @@
   margin: 0 auto;
 }
 
+// 불러오는 동안 머리 높이를 비슷하게 잡아 둔다 — 다 불러온 뒤 화면이 아래로 밀리지 않게
+.headPlaceholder {
+  min-height: 132px;
+}
+
 .eyebrow {
   font-size: $font-size-xs;
   font-weight: $font-weight-semibold;

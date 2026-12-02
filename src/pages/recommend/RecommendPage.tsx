@@ -10,6 +10,7 @@ import { wardRecency, type RecencyTone } from '@/utils/visitRequest'
 import type { PublicVisitRequest, VisitRequestUnit, WardVisitStat } from '@/types'
 import { RecommendCalendar, type SundayCellState } from './RecommendCalendar'
 import { WardPicker } from './WardPicker'
+import { LoadingState } from '@/components/ui/State/LoadingState'
 import styles from './RecommendPage.module.scss'
 
 interface SubmitRequest {
@@ -255,7 +256,9 @@ export default function RecommendPage({
     return (
       <div className={styles.page}>
         {header}
-        <div className={styles.loading}>{t('recommend.loading')}</div>
+        <div className={styles.loading}>
+          <LoadingState shape="card" rows={4} aria-label={t('recommend.loading')} />
+        </div>
       </div>
     )
   }

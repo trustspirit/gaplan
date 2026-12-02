@@ -7,6 +7,7 @@ import { publicCallable } from '@/services/publicFunctions'
 import { usePublicTask } from './usePublicTask'
 import { SlotSelectionGrid } from './SlotSelectionGrid'
 import { splitDateSlots } from './respondSlots'
+import { LoadingState } from '@/components/ui/State/LoadingState'
 import styles from './RespondPage.module.scss'
 
 interface SelectedSlot {
@@ -124,7 +125,11 @@ export default function RespondPage() {
   }
 
   if (loading) {
-    return <div className={styles.loadingBox}>{t('respond.loading')}</div>
+    return (
+      <div className={styles.loadingBox}>
+        <LoadingState shape="card" rows={3} aria-label={t('respond.loading')} />
+      </div>
+    )
   }
 
   if (error || !task) {

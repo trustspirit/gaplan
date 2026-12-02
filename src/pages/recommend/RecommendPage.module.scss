@@ -71,10 +71,9 @@ $page-bg: $neutral-50;
 }
 
 .loading {
-  padding: $space-12 $space-4;
-  text-align: center;
-  color: $neutral-500;
-  font-size: $font-size-sm;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: $space-5 $space-4;
 }
 
 .note {

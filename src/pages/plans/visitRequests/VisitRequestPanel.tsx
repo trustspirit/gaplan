@@ -51,6 +51,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  Skeleton,
 } from '@/components/ui'
 import type { AppUser, WardVisitStat } from '@/types'
 import styles from './VisitRequestPanel.module.scss'
@@ -494,7 +495,7 @@ export function VisitRequestPanel() {
                     )}
                     <p className={styles.sundayHint}>
                       {statusState === 'loading'
-                        ? t('visitRequest.sundayLoading')
+                        ? <Skeleton width="60%" height="14px" aria-label={t('visitRequest.sundayLoading')} role="status" />
                         : statusState === 'error'
                           ? t('visitRequest.sundayLoadFailed')
                           : t('visitRequest.sundaysFreeHint')}
@@ -596,9 +597,11 @@ export function VisitRequestPanel() {
                         </ul>
                       </>
                     ) : (
-                      <p className={styles.previewEmpty}>
-                        {statusState === 'loading' ? t('visitRequest.sundayLoading') : t('visitRequest.picksEmpty')}
-                      </p>
+                      statusState === 'loading' ? (
+                        <LoadingState shape="list" rows={4} aria-label={t('visitRequest.sundayLoading')} />
+                      ) : (
+                        <p className={styles.previewEmpty}>{t('visitRequest.picksEmpty')}</p>
+                      )
                     )}
                   </section>
                 </div>

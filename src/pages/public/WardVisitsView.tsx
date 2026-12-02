@@ -11,6 +11,7 @@ import {
   type WardVisitEntry,
   type WardVisitMonth,
 } from './wardVisitCalendar'
+import { Skeleton } from '@/components/ui/Skeleton/Skeleton'
 import styles from './WardVisitsView.module.scss'
 
 const MIN_YEAR = 2000
@@ -232,8 +233,10 @@ export function WardVisitsView({
           </button>
         </div>
       ) : !months ? (
-        <div className={styles.loading} role="status">
-          {t('public.loading')}
+        <div className={styles.skeletons} role="status" aria-busy="true" aria-label={t('public.loading')}>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height="96px" />
+          ))}
         </div>
       ) : (
         <>

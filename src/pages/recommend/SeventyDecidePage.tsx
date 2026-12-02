@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Toaster } from 'sonner'
 import dayjs from 'dayjs'
+import clsx from 'clsx'
 import type { HttpsCallable } from 'firebase/functions'
 import { publicCallable } from '@/services/publicFunctions'
 import { requestProgress } from '@/utils/visitRequest'
 import { Button } from '@/components/ui/Button/Button'
+import { LoadingState } from '@/components/ui/State/LoadingState'
 import { SundayDecisionBoard, type DecisionPick } from '@/pages/plans/visitRequests/SundayDecisionBoard'
 import type { SeventyDecideRequest } from '@/types'
 import styles from './SeventyDecidePage.module.scss'
@@ -58,7 +60,16 @@ export default function SeventyDecidePage({ requestId, token }: Link) {
   return (
     <div className={styles.page}>
       <Toaster position="top-center" richColors />
-      {state.kind === 'loading' && <p className={styles.status}>{t('recommend.loading')}</p>}
+      {state.kind === 'loading' && (
+        <>
+          <div className={styles.header} aria-hidden="true">
+            <div className={clsx(styles.headInner, styles.headPlaceholder)} />
+          </div>
+          <main className={styles.main}>
+            <LoadingState shape="card" rows={4} aria-label={t('recommend.loading')} />
+          </main>
+        </>
+      )}
       {state.kind === 'error' && (
         <div className={styles.status} role="alert">
           <p>{state.invalid ? t('visitRequest.seventyPage.invalid') : t('visitRequest.seventyPage.loadFailed')}</p>

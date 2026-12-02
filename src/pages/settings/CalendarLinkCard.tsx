@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { manualCalendarSync } from '@/services/scheduleService'
 import { db } from '@/firebase'
 import { REGIONS } from '@/constants/regions'
-import { Card, CardHeader, CardBody, Input, Button } from '@/components/ui'
+import { Card, CardHeader, CardBody, Input, Button, LoadingState } from '@/components/ui'
 
 /**
  * 지역별 구글 캘린더 ID 입력과 수동 동기화를 한 카드에 묶는다.
@@ -63,7 +63,7 @@ export function CalendarLinkCard() {
       <CardBody>
         <p>{t('settings.system.calendarDesc')}</p>
         {fetching ? (
-          <p>{t('common.loading')}</p>
+          <LoadingState shape="list" rows={3} />
         ) : (
           <form onSubmit={handleSave}>
             {REGIONS.map((region) => (
