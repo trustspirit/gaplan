@@ -1286,6 +1286,12 @@
       "invalid": "링크가 올바르지 않거나 새 링크로 바뀌었습니다. 집행서기에게 새 링크를 요청하세요.",
       "loadFailed": "요청을 불러오지 못했습니다.",
       "retry": "다시 시도"
-    }
+    },
+    "change": "변경",
+    "changeTo": "이 와드로 바꾸기",
+    "changeClose": "변경 안 함",
+    "confirmChangeTitle": "방문 와드를 바꿀까요?",
+    "confirmChangeMessage": "{{date}} 방문을 {{from}}에서 {{unit}} {{ward}}(으)로 바꿉니다. 방문 일정도 함께 바뀝니다.",
+    "pickOtherChange": "추천 밖의 와드로 바꾸기"
   }
 }

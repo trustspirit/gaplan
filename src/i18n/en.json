@@ -1289,6 +1289,12 @@
       "invalid": "This link is invalid or has been replaced. Ask your executive secretary for a new link.",
       "loadFailed": "Could not load the request.",
       "retry": "Try again"
-    }
+    },
+    "change": "Change",
+    "changeTo": "Switch to this ward",
+    "changeClose": "Keep as is",
+    "confirmChangeTitle": "Change the ward?",
+    "confirmChangeMessage": "The {{date}} visit moves from {{from}} to {{unit}} {{ward}}. The visit on the schedule changes too.",
+    "pickOtherChange": "Switch to a ward not recommended"
   }
 }

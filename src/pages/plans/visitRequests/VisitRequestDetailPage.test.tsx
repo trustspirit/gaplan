@@ -165,13 +165,34 @@ describe('VisitRequestDetailPage', () => {
     )
   })
 
-  it('undoes a decided Sunday', async () => {
+  it('undoes a decided Sunday only after opening "change" — confirm and cancel never show together', async () => {
     const user = userEvent.setup()
     renderPage()
+    expect(screen.queryByRole('button', { name: 'visitRequest.undecide' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'visitRequest.change' }))
     await user.click(screen.getByRole('button', { name: 'visitRequest.undecide' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'visitRequest.undecide' }))
     await waitFor(() => expect(decideVisitRequestDate).toHaveBeenCalledWith('r1', '2027-01-17', null))
+  })
+
+  it('switches a decided Sunday to another recommended ward with a "change" confirmation', async () => {
+    const user = userEvent.setup()
+    recommendations = [
+      ...recommendations,
+      { unitId: 'u1', submitterName: '홍회장', submittedAt: '2026-11-02', picks: [{ date: '2027-01-17', wardId: 'w1', wardName: '녹번 와드' }] },
+    ].slice(1)
+    renderPage()
+    expect(screen.queryByRole('button', { name: 'visitRequest.changeTo' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'visitRequest.change' }))
+    await user.click(screen.getByRole('button', { name: 'visitRequest.changeTo' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('visitRequest.confirmChangeTitle')
+    expect(dialog).toHaveTextContent('"from":"서울동 스테이크 교문 와드"')
+    await user.click(within(dialog).getByRole('button', { name: 'visitRequest.changeTo' }))
+    await waitFor(() =>
+      expect(decideVisitRequestDate).toHaveBeenCalledWith('r1', '2027-01-17', { unitId: 'u1', wardId: 'w1' }),
+    )
   })
 
   it('names the ward already booked when the seventy is visiting elsewhere that Sunday', async () => {

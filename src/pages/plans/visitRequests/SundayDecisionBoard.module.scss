@@ -257,3 +257,18 @@
   border-radius: 0;
   font-weight: $font-weight-semibold;
 }
+
+// 변경 중일 때만 보이는 줄 — 확정 취소는 여기에만 둔다
+.changeFoot {
+  display: flex;
+  justify-content: flex-end;
+  gap: $space-2;
+  margin-top: $space-3;
+  padding-top: $space-2;
+  border-top: 1px solid $color-border;
+}
+
+.sunday .undecideBtn {
+  border-color: $color-danger;
+  color: $color-danger;
+}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
@@ -63,6 +63,9 @@ export function SundayDecisionBoard({ request, recommendations, sundayStatus, wa
     return t('recommend.toneStale', { months: Math.max(1, r.monthsSince ?? 0) })
   }
 
+  // 이미 확정된 일요일을 다른 와드로 바꾸는 중이면 그 확정
+  const replacing = pending?.pick ? request.decisions?.[pending.date] : undefined
+
   const handleDecide = async () => {
     if (!pending) return
     setDeciding(true)
@@ -112,19 +115,34 @@ export function SundayDecisionBoard({ request, recommendations, sundayStatus, wa
       <ConfirmSheet
         open={!!pending}
         tone={pending?.pick ? 'primary' : 'danger'}
-        title={pending?.pick ? t('visitRequest.confirmDecideTitle') : t('visitRequest.confirmUndecideTitle')}
+        title={
+          pending?.pick
+            ? t(replacing ? 'visitRequest.confirmChangeTitle' : 'visitRequest.confirmDecideTitle')
+            : t('visitRequest.confirmUndecideTitle')
+        }
         message={
           pending
             ? pending.pick
-              ? t('visitRequest.confirmDecideMessage', {
-                  date: dateLabel(pending.date),
-                  unit: pending.pick.unitName,
-                  ward: pending.pick.wardName,
-                })
+              ? replacing
+                ? t('visitRequest.confirmChangeMessage', {
+                    date: dateLabel(pending.date),
+                    from: `${unitName(replacing.unitId)} ${replacing.wardName}`,
+                    unit: pending.pick.unitName,
+                    ward: pending.pick.wardName,
+                  })
+                : t('visitRequest.confirmDecideMessage', {
+                    date: dateLabel(pending.date),
+                    unit: pending.pick.unitName,
+                    ward: pending.pick.wardName,
+                  })
               : t('visitRequest.confirmUndecideMessage', { date: dateLabel(pending.date) })
             : undefined
         }
-        confirmLabel={pending?.pick ? t('visitRequest.decide') : t('visitRequest.undecide')}
+        confirmLabel={
+          pending?.pick
+            ? t(replacing ? 'visitRequest.changeTo' : 'visitRequest.decide')
+            : t('visitRequest.undecide')
+        }
         loading={deciding}
         onConfirm={handleDecide}
         onCancel={() => !deciding && setPending(null)}
@@ -186,6 +204,13 @@ function SundayRow({
   const { t } = useTranslation()
   const decision = request.decisions?.[date]
   const [otherOpen, setOtherOpen] = useState(false)
+  // 확정된 일요일은 결과만 보이고, "변경"을 눌러야 후보가 펼쳐진다 — 확정과 확정 취소가 함께 보이지 않게
+  const [changing, setChanging] = useState(false)
+  const showPicks = !decision || changing
+  useEffect(() => {
+    setChanging(false)
+    setOtherOpen(false)
+  }, [decision?.unitId, decision?.wardId])
   const [otherUnit, setOtherUnit] = useState('')
   const [otherWard, setOtherWard] = useState('')
   // CC 차례가 정해진 일요일이면 그 CC의 단위만 — 회장들도 그 CC만 추천할 수 있었다.
@@ -220,9 +245,11 @@ function SundayRow({
             <span className={styles.decidedText}>
               {t('visitRequest.decidedLabel')} · {unitName(decision.unitId)} {decision.wardName}
             </span>
-            <Button variant="secondary" size="sm" className={styles.actionBtn} onClick={() => onDecide(null)}>
-              {t('visitRequest.undecide')}
-            </Button>
+            {!changing && (
+              <Button variant="secondary" size="sm" className={styles.actionBtn} onClick={() => setChanging(true)}>
+                {t('visitRequest.change')}
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -253,7 +280,7 @@ function SundayRow({
         </p>
       )}
 
-      {candidates.length === 0 && !decision && (
+      {showPicks && candidates.length === 0 && !decision && (
         <p className={styles.noCandidates}>
           {asked.length > 0
             ? t('visitRequest.noCandidatesAsked', { units: asked.map((u) => u.ko).join(', ') })
@@ -261,7 +288,7 @@ function SundayRow({
         </p>
       )}
 
-      {candidates.length > 0 && (
+      {showPicks && candidates.length > 0 && (
         <ol className={styles.candidates} aria-label={t('visitRequest.priority.listLabel')}>
           {candidates.map((c) => {
             const chosen = decision?.unitId === c.unitId && decision.wardId === c.wardId
@@ -302,8 +329,7 @@ function SundayRow({
                 ) : (
                   <Button
                     size="sm"
-                    // 이미 확정된 일요일에서 바꾸는 것은 테두리 버튼, 아니면 채운 버튼 — 글자로 보이지 않게
-                    variant={decision ? 'secondary' : 'primary'}
+                    variant="primary"
                     className={styles.actionBtn}
                     disabled={c.blocked}
                     onClick={() =>
@@ -315,7 +341,7 @@ function SundayRow({
                       })
                     }
                   >
-                    {t('visitRequest.decide')}
+                    {decision ? t('visitRequest.changeTo') : t('visitRequest.decide')}
                   </Button>
                 )}
               </li>
@@ -324,9 +350,9 @@ function SundayRow({
         </ol>
       )}
 
-      {!otherOpen ? (
+      {showPicks && (!otherOpen ? (
         <button type="button" className={styles.otherToggle} onClick={() => setOtherOpen(true)}>
-          {t('visitRequest.pickOther')}
+          {decision ? t('visitRequest.pickOtherChange') : t('visitRequest.pickOther')}
         </button>
       ) : (
         <div className={styles.otherForm}>
@@ -362,7 +388,18 @@ function SundayRow({
               })
             }
           >
-            {t('visitRequest.decide')}
+            {decision ? t('visitRequest.changeTo') : t('visitRequest.decide')}
+          </Button>
+        </div>
+      ))}
+
+      {decision && changing && (
+        <div className={styles.changeFoot}>
+          <Button variant="ghost" size="sm" className={styles.actionBtn} onClick={() => setChanging(false)}>
+            {t('visitRequest.changeClose')}
+          </Button>
+          <Button variant="secondary" size="sm" className={clsx(styles.actionBtn, styles.undecideBtn)} onClick={() => onDecide(null)}>
+            {t('visitRequest.undecide')}
           </Button>
         </div>
       )}
