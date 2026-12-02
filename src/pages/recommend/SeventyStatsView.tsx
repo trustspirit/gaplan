@@ -28,7 +28,7 @@ interface StatsResponse { today: string; regionIds: string[]; schedules: StatsSc
 let statsFn: HttpsCallable<Link, StatsResponse> | null = null
 const getStats = () => (statsFn ??= publicCallable<Link, StatsResponse>('getVisitStatsForSeventy'))
 
-/** 탭을 오가도 방금 본 숫자를 바로 그린다 — 다시 받는 동안 빈 화면을 보이지 않게 */
+/** 탭을 오가도 방금 본 숫자를 바로 그린다 — 다시 받는 동안 빈 화면을 보이지 않게. 링크(토큰)마다 따로 */
 const lastSeen = new Map<string, StatsResponse>()
 
 /** 로그인 통계의 actingSeventyUid 자리에 쓰는 표시 — 서버는 다른 칠십인의 uid를 주지 않는다(own만) */
@@ -40,7 +40,8 @@ const SELF = 'self'
  */
 export default function SeventyStatsView({ requestId, token }: Link) {
   const { t } = useTranslation()
-  const [data, setData] = useState<StatsResponse | null>(() => lastSeen.get(requestId) ?? null)
+  const cacheKey = `${requestId}/${token}`
+  const [data, setData] = useState<StatsResponse | null>(() => lastSeen.get(cacheKey) ?? null)
   const [failed, setFailed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [regionId, setRegionId] = useState<string>('all')
@@ -51,7 +52,7 @@ export default function SeventyStatsView({ requestId, token }: Link) {
     getStats()({ requestId, token })
       .then((res) => {
         if (!active) return
-        lastSeen.set(requestId, res.data)
+        lastSeen.set(cacheKey, res.data)
         setData(res.data)
       })
       .catch(() => {
@@ -60,7 +61,7 @@ export default function SeventyStatsView({ requestId, token }: Link) {
     return () => {
       active = false
     }
-  }, [requestId, token, reloadKey])
+  }, [requestId, token, cacheKey, reloadKey])
 
   const regions = useMemo(
     () => REGIONS.filter((r) => data?.regionIds.includes(r.id)),
@@ -104,14 +105,16 @@ export default function SeventyStatsView({ requestId, token }: Link) {
           />
         )}
       </div>
-      {failed && !data ? (
+      {failed && (
+        // 앞서 받은 숫자가 있어도 알린다 — 최신이 아닐 수 있다
         <div className={styles.failed} role="alert">
           <span>{t('stats.loadFailed')}</span>
           <Button size="sm" variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>
             {t('visitRequest.seventyPage.retry')}
           </Button>
         </div>
-      ) : (
+      )}
+      {!(failed && !data) && (
         <StatsBoard data={computed} priorityDesc={t('visitRequest.seventyPage.statsPriorityDesc')} />
       )}
     </div>

@@ -103,20 +103,22 @@ export default function SeventyDecidePage({ requestId, token }: Link) {
   return (
     <div className={styles.page}>
       <Toaster position="top-center" richColors />
-      <Header data={data} view={view} onView={setView} />
+      <Header data={data} failed={state.kind === 'error'} view={view} onView={setView} />
       <main className={styles.main} aria-busy={state.kind === 'loading' || undefined}>
-        {view === 'stats' ? (
-          <Suspense fallback={null}>
-            <SeventyStatsView requestId={requestId} token={token} />
-          </Suspense>
-        ) : state.kind === 'error' ? (
+        {state.kind === 'error' && (
+          // 요청을 못 받았다 — 통계 탭에서도 보이게 탭과 상관없이 위에 둔다
           <div className={styles.status} role="alert">
             <p>{t('visitRequest.seventyPage.loadFailed')}</p>
             <Button size="sm" variant="secondary" onClick={() => void load()}>
               {t('visitRequest.seventyPage.retry')}
             </Button>
           </div>
-        ) : (
+        )}
+        {view === 'stats' ? (
+          <Suspense fallback={null}>
+            <SeventyStatsView requestId={requestId} token={token} />
+          </Suspense>
+        ) : state.kind === 'error' ? null : (
           <>
             <p className={styles.intro}>{t('visitRequest.seventyPage.intro')}</p>
             {data ? (
@@ -141,12 +143,24 @@ export default function SeventyDecidePage({ requestId, token }: Link) {
   )
 }
 
-function Header({ data, view, onView }: { data: SeventyDecideRequest | null; view: View; onView: (v: View) => void }) {
+function Header({
+  data,
+  failed,
+  view,
+  onView,
+}: {
+  data: SeventyDecideRequest | null
+  /** 요청을 못 받았으면 스켈레톤 대신 빈칸 — 계속 불러오는 것처럼 보이지 않게 */
+  failed: boolean
+  view: View
+  onView: (v: View) => void
+}) {
   const { t } = useTranslation()
   const progress = data ? requestProgress(data, data.recommendations) : null
-  const line = (width: string, height: string) => (
-    <Skeleton width={width} height={height} className={styles.headSkeleton} aria-hidden="true" />
-  )
+  const line = (width: string, height: string) =>
+    failed ? <span className={styles.headBlank}>—</span> : (
+      <Skeleton width={width} height={height} className={styles.headSkeleton} aria-hidden="true" />
+    )
   return (
     <header className={styles.header}>
       <div className={styles.headInner}>
