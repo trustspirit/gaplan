@@ -8,6 +8,7 @@ import { usePublicTask } from './usePublicTask'
 import { SlotSelectionGrid } from './SlotSelectionGrid'
 import { splitDateSlots } from './respondSlots'
 import { LoadingState } from '@/components/ui/State/LoadingState'
+import { Skeleton } from '@/components/ui/Skeleton/Skeleton'
 import styles from './RespondPage.module.scss'
 
 interface SelectedSlot {
@@ -124,10 +125,27 @@ export default function RespondPage() {
     }
   }
 
+  const header = (
+    <div className={styles.header}>
+      <button type="button" className={styles.langToggle} onClick={toggleLang}>
+        {i18n.language === 'ko' ? 'EN' : '한'}
+      </button>
+      <div className={styles.headerTitle}>{t('respond.title')}</div>
+      <div className={styles.headerSub}>{t('respond.subtitle')}</div>
+    </div>
+  )
+
+  // 불러오는 동안에도 머리(고정 글)는 그대로 — 요청 제목과 고를 칸 자리만 스켈레톤
   if (loading) {
     return (
-      <div className={styles.loadingBox}>
-        <LoadingState shape="card" rows={3} aria-label={t('respond.loading')} />
+      <div className={styles.page}>
+        {header}
+        <div className={styles.content}>
+          <div className={styles.taskCard}>
+            <Skeleton width="60%" height="20px" aria-hidden="true" />
+          </div>
+          <LoadingState shape="list" rows={4} aria-label={t('respond.loading')} />
+        </div>
       </div>
     )
   }
@@ -175,13 +193,7 @@ export default function RespondPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <button type="button" className={styles.langToggle} onClick={toggleLang}>
-          {i18n.language === 'ko' ? 'EN' : '한'}
-        </button>
-        <div className={styles.headerTitle}>{t('respond.title')}</div>
-        <div className={styles.headerSub}>{t('respond.subtitle')}</div>
-      </div>
+      {header}
 
       <div className={styles.content}>
         <div className={styles.taskCard}>

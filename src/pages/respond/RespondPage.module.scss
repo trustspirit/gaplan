@@ -181,12 +181,6 @@ $respond-page-bg: $neutral-50;
   cursor: pointer;
 }
 
-.loadingBox {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: $space-5 $space-4;
-}
-
 .successBox {
   display: flex;
   flex-direction: column;

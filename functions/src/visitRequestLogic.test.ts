@@ -15,6 +15,7 @@ import {
   type VisitRequestDoc,
   seventyTokenMatches,
   seventyDecideView,
+  seventyStatsSchedule,
 } from './visitRequestLogic'
 
 function request(partial: Partial<VisitRequestDoc> = {}): VisitRequestDoc {
@@ -476,5 +477,23 @@ describe('칠십인 확정 링크', () => {
     expect(view.sundays).toEqual(['2027-01-10', '2027-01-17'])
     expect(view.recommendations.map((r) => [r.unitId, r.note])).toEqual([['u1', '꼭']])
     expect(view.unitSundayRoles).toEqual({ '2027-01-10': { primary: 'u1' } })
+  })
+})
+
+describe('seventyStatsSchedule', () => {
+  it('keeps only what the stats need, and hides other seventies', () => {
+    const doc = {
+      type: 'ward_visit', status: 'confirmed', date: '2026-11-01', unitId: 'u1', wardId: 'w1', wardName: '교문 와드',
+      seventyUid: 'other', notes: '비밀', zoomLink: 'https://zoom', location: '어딘가', kakaoEventIds: { a: 'b' },
+    }
+    expect(seventyStatsSchedule('s1', doc, 'me')).toEqual({
+      id: 's1', type: 'ward_visit', status: 'confirmed', date: '2026-11-01',
+      unitId: 'u1', wardId: 'w1', wardName: '교문 와드', targetKind: null, own: false,
+    })
+    expect(seventyStatsSchedule('s2', { ...doc, seventyUid: 'me' }, 'me')!.own).toBe(true)
+  })
+
+  it('drops malformed documents', () => {
+    expect(seventyStatsSchedule('x', { type: 'ward_visit', status: 'confirmed' }, 'me')).toBeNull()
   })
 })

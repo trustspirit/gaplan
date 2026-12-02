@@ -5,9 +5,11 @@ import SeventyDecidePage from './SeventyDecidePage'
 
 const getMock = vi.fn()
 const decideMock = vi.fn()
+const statsMock = vi.fn()
 
 vi.mock('@/services/publicFunctions', () => ({
-  publicCallable: (name: string) => (name === 'getVisitRequestForSeventy' ? getMock : decideMock),
+  publicCallable: (name: string) =>
+    name === 'getVisitRequestForSeventy' ? getMock : name === 'getVisitStatsForSeventy' ? statsMock : decideMock,
 }))
 vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
 vi.mock('react-i18next', () => ({
@@ -45,9 +47,52 @@ function data(over: Partial<SeventyDecideRequest> = {}): SeventyDecideRequest {
 beforeEach(() => {
   getMock.mockReset()
   decideMock.mockReset()
+  statsMock.mockReset()
+  window.history.replaceState(null, '', '/recommend/decide/r1/abc')
 })
 
 describe('SeventyDecidePage', () => {
+  it('shows the fixed labels while loading, with skeletons only where data goes', () => {
+    getMock.mockReturnValue(new Promise(() => {}))
+    render(<SeventyDecidePage requestId="r1" token="abc" />)
+    expect(screen.getByText('visitRequest.seventyPage.title')).toBeInTheDocument()
+    expect(screen.getByText('visitRequest.seventyPage.intro')).toBeInTheDocument()
+    expect(screen.getByText('visitRequest.statDecided')).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'recommend.loading' })).toBeInTheDocument()
+  })
+
+  it('opens the stats tab and comes back to confirming, keeping the view in the address', async () => {
+    getMock.mockResolvedValue({ data: data() })
+    statsMock.mockResolvedValue({ data: { today: '2026-12-02', regionIds: [], schedules: [] } })
+    const user = userEvent.setup()
+    render(<SeventyDecidePage requestId="r1" token="abc" />)
+    await screen.findByRole('list', { name: 'visitRequest.priority.listLabel' })
+
+    await user.click(screen.getByRole('button', { name: 'visitRequest.seventyPage.tabStats' }))
+    expect(window.location.search).toBe('?view=stats')
+    expect(await screen.findByText('visitRequest.seventyPage.statsPeriod')).toBeInTheDocument()
+    await waitFor(() => expect(statsMock).toHaveBeenCalledWith({ requestId: 'r1', token: 'abc' }))
+    expect(screen.queryByRole('list', { name: 'visitRequest.priority.listLabel' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'visitRequest.seventyPage.tabDecide' }))
+    expect(window.location.search).toBe('')
+    expect(screen.getByRole('list', { name: 'visitRequest.priority.listLabel' })).toBeInTheDocument()
+  })
+
+  it('goes back to confirming with the browser back button', async () => {
+    getMock.mockResolvedValue({ data: data() })
+    statsMock.mockResolvedValue({ data: { today: '2026-12-02', regionIds: [], schedules: [] } })
+    const user = userEvent.setup()
+    render(<SeventyDecidePage requestId="r1" token="abc" />)
+    await screen.findByRole('list', { name: 'visitRequest.priority.listLabel' })
+    await user.click(screen.getByRole('button', { name: 'visitRequest.seventyPage.tabStats' }))
+    await screen.findByText('visitRequest.seventyPage.statsPeriod')
+
+    window.history.back()
+    await waitFor(() => expect(window.location.search).toBe(''))
+    expect(await screen.findByRole('list', { name: 'visitRequest.priority.listLabel' })).toBeInTheDocument()
+  })
+
   it('shows the board in priority order with reasons, without signing in', async () => {
     getMock.mockResolvedValue({ data: data() })
     render(<SeventyDecidePage requestId="r1" token="abc" />)

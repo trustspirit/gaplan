@@ -70,10 +70,22 @@ $page-bg: $neutral-50;
   padding: $space-5 $space-4 $space-8;
 }
 
-.loading {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: $space-5 $space-4;
+.loadingRows {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+}
+
+.content .squareSkeleton {
+  border-radius: 0;
+}
+
+// 남색 머리 위의 스켈레톤 — 밝은 바탕용 회색 대신 반투명 흰색(우선순위를 Skeleton보다 높게)
+.header .headSkeleton {
+  display: inline-block;
+  vertical-align: middle;
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .note {

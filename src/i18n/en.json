@@ -83,7 +83,7 @@
     "cellVisits": "{{count}} visits",
     "planned": "Planned {{date}}",
     "priorityTitle": "Visit priority",
-    "priorityDesc": "Never-visited places first, then the longest since the last visit. Tap to plan a visit.",
+    "priorityDesc": "Wards with a visit already planned come last; otherwise never-visited first, then the longest since the last visit. Tap to plan a visit.",
     "showAll": "Show all {{count}}",
     "showLess": "Show less",
     "interviewTitle": "Stake president interviews",
@@ -1288,7 +1288,12 @@
       "intro": "For each Sunday, wards recommended by presidents are listed in visit priority. Confirming one creates the ward visit right away.",
       "invalid": "This link is invalid or has been replaced. Ask your executive secretary for a new link.",
       "loadFailed": "Could not load the request.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "tabsLabel": "View",
+      "tabDecide": "Confirm visits",
+      "tabStats": "Statistics",
+      "statsPeriod": "Last 12 months",
+      "statsPriorityDesc": "Wards with a visit already planned come last; otherwise never-visited first, then the longest since the last visit."
     },
     "change": "Change",
     "changeTo": "Switch to this ward",

@@ -1,0 +1,41 @@
+@use '@/styles/variables' as *;
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-2 $space-3;
+}
+
+.period {
+  margin: 0;
+  font-size: $font-size-sm;
+  color: $neutral-600;
+}
+
+.region {
+  min-width: 180px;
+
+  select {
+    border-radius: 0;
+  }
+}
+
+.failed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border: 1px solid $color-danger;
+  background: $color-danger-weak;
+  color: $color-danger;
+  font-size: $font-size-sm;
+}

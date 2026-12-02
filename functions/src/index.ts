@@ -38,4 +38,5 @@ export {
   getVisitRequestPublic, submitVisitRecommendation, decideVisitRequestDate, visitRequestScheduleSync,
   getVisitSundayStatus, reviewVisitPlan, translateShareTemplate,
   translateVisitRequest, getVisitRequestForSeventy, decideVisitRequestBySeventy, issueSeventyDecideLink,
+  getVisitStatsForSeventy,
 } from './visitRequests'

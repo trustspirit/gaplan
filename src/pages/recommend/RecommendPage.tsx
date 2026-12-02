@@ -10,7 +10,7 @@ import { wardRecency, type RecencyTone } from '@/utils/visitRequest'
 import type { PublicVisitRequest, VisitRequestUnit, WardVisitStat } from '@/types'
 import { RecommendCalendar, type SundayCellState } from './RecommendCalendar'
 import { WardPicker } from './WardPicker'
-import { LoadingState } from '@/components/ui/State/LoadingState'
+import { Skeleton } from '@/components/ui/Skeleton/Skeleton'
 import styles from './RecommendPage.module.scss'
 
 interface SubmitRequest {
@@ -231,14 +231,23 @@ export default function RecommendPage({
   }
 
   // 추천 화면은 넓은 화면에서 두 단으로 펼친다 — 머리글도 같은 폭에 맞춘다.
-  const wide = state.kind === 'ready' && !done && !!unit
+  // 불러오는 동안도 넓은 머리 — 대부분의 링크는 넓은 화면(추천 받는 중)으로 열린다
+  const wide = state.kind === 'loading' || (state.kind === 'ready' && !done && !!unit)
   const header = (
     <header className={clsx(styles.header, wide && styles.headerWide)}>
       <button type="button" className={styles.langToggle} onClick={toggleLang}>
         {i18n.language === 'ko' ? 'EN' : '한'}
       </button>
       <div className={styles.kicker}>{t('recommend.kicker')}</div>
-      {data && <h1 className={styles.title}>{texts?.title}</h1>}
+      {data ? (
+        <h1 className={styles.title}>{texts?.title}</h1>
+      ) : (
+        state.kind === 'loading' && (
+          <div className={styles.title}>
+            <Skeleton width="min(420px, 80%)" height="28px" className={styles.headSkeleton} aria-hidden="true" />
+          </div>
+        )
+      )}
       {data && (
         <div className={styles.meta}>
           {texts?.seventy && <span>{t('recommend.seventyBy', { name: texts.seventy })}</span>}
@@ -256,9 +265,40 @@ export default function RecommendPage({
     return (
       <div className={styles.page}>
         {header}
-        <div className={styles.loading}>
-          <LoadingState shape="card" rows={4} aria-label={t('recommend.loading')} />
-        </div>
+        {/* 고정 글(단계 제목·안내)은 그대로 그리고 데이터 자리만 스켈레톤 */}
+        <main
+          className={clsx(styles.content, styles.contentWide)}
+          role="status"
+          aria-busy="true"
+          aria-label={t('recommend.loading')}
+        >
+          <div className={styles.layout} data-view="list">
+            <aside className={styles.refCol}>
+              <section className={clsx(styles.section, styles.statsSection)}>
+                <h2 className={styles.stepTitle}>{t('recommend.statsTitle')}</h2>
+                <Skeleton height="220px" className={styles.squareSkeleton} />
+              </section>
+              <section className={styles.calendarCol}>
+                <h2 className={styles.stepTitle}>{t('recommend.calendarTitle')}</h2>
+                <Skeleton height="280px" className={styles.squareSkeleton} />
+              </section>
+            </aside>
+            <div className={styles.listCol}>
+              <section className={clsx(styles.section, styles.listSection)}>
+                <h2 className={styles.stepTitle}>
+                  <span className={styles.stepNo}>1</span>
+                  {t('recommend.step2')}
+                </h2>
+                <p className={styles.stepHint}>{t('recommend.step2Hint')}</p>
+                <div className={styles.loadingRows}>
+                  {[0, 1, 2, 3].map((i) => (
+                    <Skeleton key={i} height="72px" className={styles.squareSkeleton} />
+                  ))}
+                </div>
+              </section>
+            </div>
+          </div>
+        </main>
       </div>
     )
   }

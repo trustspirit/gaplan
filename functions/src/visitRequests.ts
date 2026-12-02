@@ -27,6 +27,7 @@ import {
   sundaysForUnit,
   type VisitRequestDoc,
   type RecommendationDoc,
+  seventyStatsSchedule,
 } from './visitRequestLogic'
 import { PUBLIC_MAX_INSTANCES } from './publicLimits'
 import type Anthropic from '@anthropic-ai/sdk'
@@ -41,6 +42,7 @@ import { translateRequestTexts } from './requestTranslate'
 import { koreanTextsOf, withEnglishTexts } from './publicEnglish'
 import { translateTexts } from './textTranslate'
 import { createHash, randomBytes } from 'crypto'
+import { scopedSchedules } from './getSchedulesInRange'
 
 /**
  * Anthropic 클라이언트. SDK는 번역·검토가 실제로 불릴 때만 불러온다 — 이 모듈의 다른 함수(공개 추천
@@ -595,6 +597,38 @@ export const getVisitRequestForSeventy = onCall(
       sundayStatus,
       wardStats,
     }
+  },
+)
+
+/** 몇 달 전 오늘(서울 날짜). 달 끝은 그 달 마지막 날로 접는다 */
+function monthsFrom(today: string, months: number): string {
+  const [y, m, d] = today.split('-').map(Number)
+  const total = y * 12 + (m - 1) + months
+  const ny = Math.floor(total / 12)
+  const nm = total % 12
+  const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate()
+  return `${ny}-${String(nm + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`
+}
+
+/**
+ * 칠십인 확정 링크의 통계: 로그인 통계 화면(useVisitStats)과 같은 범위 — 그 칠십인의 일정과 담당 CC
+ * 스테이크의 일정, 24개월 전부터 12개월 뒤까지. 마지막 방문은 기간(12개월) 밖에서도 찾아야 해서 더 길게 읽는다.
+ * 계산은 화면이 로그인 화면과 같은 함수로 한다. 일정은 통계에 드는 칸만 준다(seventyStatsSchedule).
+ */
+export const getVisitStatsForSeventy = onCall(
+  { ...PUBLIC_HTTP_OPTS, maxInstances: PUBLIC_MAX_INSTANCES },
+  async (req: CallableRequest<{ requestId?: unknown; token?: unknown }>) => {
+    const { raw } = await openSeventyRequest(req.data?.requestId, req.data?.token)
+    const seventyUid = raw.seventyUid!
+    const { regionIds, unitIds } = await seventyScope(seventyUid)
+    const today = todayInSeoul()
+    const docs = await scopedSchedules(
+      admin.firestore(), seventyUid, unitIds, monthsFrom(today, -24), monthsFrom(today, 12),
+    )
+    const schedules = docs
+      .map((d) => seventyStatsSchedule(String(d.id), d, seventyUid))
+      .filter((s): s is NonNullable<typeof s> => s !== null)
+    return { today, regionIds, schedules }
   },
 )
 

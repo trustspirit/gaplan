@@ -4,7 +4,8 @@ import styles from './StatCard.module.scss'
 
 interface StatCardProps {
   label: string
-  value: string | number
+  /** 숫자. 불러오는 중에는 스켈레톤을 넣어 라벨은 그대로 보인다 */
+  value: ReactNode
   unit?: string
   note?: string
   tone?: 'neutral' | 'warning'

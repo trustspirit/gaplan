@@ -464,3 +464,41 @@ export function seventyDecideView(request: VisitRequestDoc, recommendations: Rec
       })),
   }
 }
+
+/** 칠십인 확정 링크의 통계가 받는 일정 한 건 — 통계 계산(visitStats·visitInsights)에 드는 칸만 */
+export interface SeventyStatsSchedule {
+  id: string
+  type: string
+  status: string
+  date: string
+  unitId: string | null
+  wardId: string | null
+  wardName: string | null
+  targetKind: string | null
+  /** 그 칠십인 자신의 일정인지 — 다른 칠십인의 uid는 내보내지 않는다 */
+  own: boolean
+}
+
+/**
+ * 링크는 로그인 없이 열리므로 메모·줌 링크·장소·캘린더 장부 같은 칸은 싣지 않는다.
+ * 통계 화면은 방문·접견의 날짜와 단위만 쓴다.
+ */
+export function seventyStatsSchedule(
+  id: string,
+  doc: Record<string, unknown>,
+  seventyUid: string,
+): SeventyStatsSchedule | null {
+  if (typeof doc.date !== 'string' || typeof doc.type !== 'string' || typeof doc.status !== 'string') return null
+  const str = (v: unknown) => (typeof v === 'string' ? v : null)
+  return {
+    id,
+    type: doc.type,
+    status: doc.status,
+    date: doc.date,
+    unitId: str(doc.unitId),
+    wardId: str(doc.wardId),
+    wardName: str(doc.wardName),
+    targetKind: str(doc.targetKind),
+    own: doc.seventyUid === seventyUid,
+  }
+}

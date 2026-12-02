@@ -10,18 +10,67 @@
 .header {
   background: $color-sidebar;
   color: $color-surface;
-  padding: $space-6 $space-4 $space-5;
+  padding: $space-6 $space-4 0;
+}
+
+// 남색 머리 위의 스켈레톤 — 밝은 바탕용 회색 대신 반투명 흰색(우선순위를 Skeleton보다 높게)
+.header .headSkeleton {
+  display: inline-block;
+  vertical-align: middle;
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.16);
+  opacity: 1;
+}
+
+// 확정 | 통계 — 머리 아래 끝에 붙은 밑줄 탭
+.tabs {
+  display: flex;
+  gap: $space-1;
+  margin-top: $space-4;
+}
+
+.tab {
+  min-height: 44px;
+  padding: 0 $space-4;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  opacity: 0.7;
+  cursor: pointer;
+
+  &:hover {
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-surface;
+    outline-offset: -2px;
+  }
+}
+
+.tabActive {
+  border-bottom-color: $color-surface;
+  opacity: 1;
+}
+
+.boardSkeleton {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: $space-3;
+
+  > div {
+    border-radius: 0;
+  }
 }
 
 .headInner,
 .main {
   max-width: 1100px;
   margin: 0 auto;
-}
-
-// 불러오는 동안 머리 높이를 비슷하게 잡아 둔다 — 다 불러온 뒤 화면이 아래로 밀리지 않게
-.headPlaceholder {
-  min-height: 132px;
 }
 
 .eyebrow {
