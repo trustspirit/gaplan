@@ -83,17 +83,17 @@ describe('WardCoverageGrid', () => {
 describe('VisitPriorityList', () => {
   const ward = (i: number, over: Partial<WardPriority> = {}): WardPriority => ({
     id: `w${i}`, name: `와드 ${i}`, unitId: 'u1', unitName: '서울 스테이크', regionId: 'seoul',
-    visits: 0, lastVisitDate: null, nextVisitDate: null, daysSince: null, ...over,
+    visits: 0, lastVisitDate: null, nextVisitDate: null, daysSince: null, recency: { kind: 'never' }, ...over,
   })
 
   it('방문 이력이 없는 곳과 경과 일수를 구분해 보여준다', () => {
     render(
       <VisitPriorityList
-        wards={[ward(1), ward(2, { lastVisitDate: '2026-01-10', daysSince: 151 })]}
+        wards={[ward(1), ward(2, { lastVisitDate: '2026-01-10', daysSince: 151, recency: { kind: 'stale', months: 5 } })]}
       />,
     )
-    expect(screen.getByText('stats.neverVisited')).toBeInTheDocument()
-    expect(screen.getByText('stats.daysAgo:151')).toBeInTheDocument()
+    expect(screen.getByText('visitRequest.priority.never')).toBeInTheDocument()
+    expect(screen.getByText('visitRequest.priority.stale:5')).toBeInTheDocument()
     expect(screen.getByText('2026.1.10')).toBeInTheDocument()
   })
 

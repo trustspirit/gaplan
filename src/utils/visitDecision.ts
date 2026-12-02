@@ -2,7 +2,7 @@
  * 일요일별 확정 보드의 판정 — 후보 모으기·방문 우선순위·확정 실패 해석.
  * utils/visitRequest와 따로 둔다: 그 모듈은 회장 추천 링크도 싣는데, 여기 함수들은 확정 화면에서만 쓴다.
  */
-import { wardRecency } from './visitRequest'
+import { byLastVisit, byNotScheduled, recencyReason, type RecencyReason } from './wardPriority'
 import type { VisitRecommendation, VisitRequestDecision } from '@/types'
 
 export interface SundayCandidate {
@@ -35,10 +35,7 @@ export function candidatesForSunday(
 
 /** 후보를 위(또는 아래)로 보낸 이유 하나. 문구는 화면이 kind로 i18n(visitRequest.priority.<kind>)에서 고른다 */
 export type CandidateReason =
-  | { kind: 'never' }
-  | { kind: 'stale'; months: number }
-  | { kind: 'aging'; months: number }
-  | { kind: 'recent' }
+  | RecencyReason
   | { kind: 'primary' }
   | { kind: 'backup' }
   | { kind: 'stakeFirst' }
@@ -63,7 +60,7 @@ export interface PrioritizedCandidate extends SundayCandidate {
  *
  * 1. 이미 다른 날 방문이 잡힌 와드는 맨 아래(확정은 할 수 있지만 한 와드에 방문이 겹친다).
  * 2. 이 요청에서 확정이 적은 스테이크 — 한 스테이크에 방문이 몰리지 않게.
- * 3. 와드 방문 기록 없음 → 마지막 방문이 오래된 순(통계 화면의 방문 우선순위와 같다).
+ * 3. 와드 방문 기록 없음 → 마지막 방문이 오래된 순(1·3은 통계의 방문 우선순위와 같은 기준 — wardPriority.ts).
  * 4. 이 일요일의 1순위 → 예비 스테이크(추천 배정).
  * 5. 먼저 낸 추천.
  */
@@ -94,15 +91,11 @@ export function prioritizeCandidates(
 
   const enriched = candidates.map((c) => {
     const stat = ctx.wardStats[c.wardId]
-    const recency = wardRecency(stat, ctx.today)
     const decided = decidedPerUnit.get(c.unitId) ?? 0
     const scheduled = scheduledElsewhere(c)
     const reasons: CandidateReason[] = []
     if (scheduled) reasons.push({ kind: 'scheduled', date: scheduled })
-    if (recency.tone === 'never') reasons.push({ kind: 'never' })
-    else if (recency.tone === 'stale') reasons.push({ kind: 'stale', months: Math.max(1, recency.monthsSince ?? 0) })
-    else if (recency.tone === 'aging') reasons.push({ kind: 'aging', months: Math.max(1, recency.monthsSince ?? 0) })
-    else reasons.push({ kind: 'recent' })
+    reasons.push(recencyReason(stat?.lastVisit ?? null, ctx.today))
     const role = roleRank(c.unitId)
     if (role === 0) reasons.push({ kind: 'primary' })
     else if (role === 1) reasons.push({ kind: 'backup' })
@@ -113,21 +106,13 @@ export function prioritizeCandidates(
 
   enriched.sort(
     (a, b) =>
-      Number(!!a.scheduled) - Number(!!b.scheduled) ||
+      byNotScheduled(a.scheduled, b.scheduled) ||
       a.decided - b.decided ||
       byLastVisit(a.lastVisit, b.lastVisit) ||
       a.role - b.role ||
       a.c.submittedAt.localeCompare(b.c.submittedAt),
   )
   return enriched.map((e, i) => ({ ...e.c, rank: i + 1, reasons: e.reasons, scheduledElsewhere: !!e.scheduled }))
-}
-
-/** 방문 기록 없음(null)이 가장 앞, 그다음 오래된 순 */
-function byLastVisit(a: string | null, b: string | null): number {
-  if (a === b) return 0
-  if (a === null) return -1
-  if (b === null) return 1
-  return a.localeCompare(b)
 }
 
 /** 확정(decideVisitRequestDate·decideVisitRequestBySeventy)이 겹치는 방문 때문에 거절했으면 그 와드 이름을, 아니면 null. */

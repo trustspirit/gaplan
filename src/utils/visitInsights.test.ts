@@ -153,6 +153,19 @@ describe('computeVisitInsights — 방문 우선순위', () => {
     expect(r.priority[0].daysSince).toBeNull()
   })
 
+  it('다른 날 방문이 이미 잡힌 와드는 안 간 와드보다도 뒤로 간다(확정 보드와 같은 기준)', () => {
+    const r = compute([visit(wardB, '2026-07-05')], FILTERS, null, TODAY)
+    const ids = r.priority.map((w) => w.id)
+    expect(ids[ids.length - 1]).toBe(wardB.id)
+    expect(r.priority[0].recency).toEqual({ kind: 'never' })
+  })
+
+  it('최근성을 확정 보드와 같은 말로 싣는다', () => {
+    const r = compute([visit(wardA, '2025-12-01'), visit(wardB, '2026-03-01')], FILTERS, null, TODAY)
+    expect(r.priority.find((w) => w.id === wardA.id)!.recency).toEqual({ kind: 'stale', months: 6 })
+    expect(r.priority.find((w) => w.id === wardB.id)!.recency).toEqual({ kind: 'aging', months: 3 })
+  })
+
   it('경과 일수와 다음 예정을 함께 싣는다', () => {
     const r = compute([visit(wardA, '2026-05-31'), visit(wardA, '2026-08-02')], FILTERS, null, TODAY)
     const row = r.priority.find((w) => w.id === wardA.id)!

@@ -2,6 +2,7 @@ import dayjs from 'dayjs'
 import type { Schedule } from '@/types'
 import { ALL_UNITS, REGIONS, WARDS, type WardUnit } from '@/constants/regions'
 import { isStakePresidentContact } from './reminders'
+import { byLastVisit, byNotScheduled, recencyReason, type RecencyReason } from './wardPriority'
 import { ACTIVE_STATUS, inRegionScope, inScheduleScope, periodStart, type StatsFilters } from './visitStats'
 
 /**
@@ -55,6 +56,8 @@ export interface WardPriority extends WardCoverage {
   regionId: string
   /** 마지막 방문 이후 지난 날수. 방문 이력이 없으면 null */
   daysSince: number | null
+  /** 확정 보드와 같은 말로 쓰는 최근성(기록 없음 / N개월 동안 없음 / 마지막 방문 N개월 전 / 최근) */
+  recency: RecencyReason
 }
 
 export type QuarterContact = 'done' | 'scheduled' | 'none'
@@ -198,21 +201,23 @@ export function computeVisitInsights(
     }
   })
 
-  // ── 방문 우선순위: 한 번도 안 간 곳 → 가장 오래된 곳 ───────────────────────────
+  // ── 방문 우선순위: 날짜와 무관한 기준(wardPriority.ts) — 확정 보드와 같은 바탕 ─────────
+  //    다른 날 방문이 이미 잡힌 곳은 뒤로 → 한 번도 안 간 곳 → 가장 오래된 곳
   const allWards = units.flatMap((u) =>
     u.wards.map<WardPriority>((w) => ({
       ...w,
       unitName: u.name,
       regionId: u.regionId,
       daysSince: w.lastVisitDate ? dayjs(today).diff(dayjs(w.lastVisitDate), 'day') : null,
+      recency: recencyReason(w.lastVisitDate, today),
     })),
   )
-  const priority = [...allWards].sort((a, b) => {
-    if (a.daysSince === null && b.daysSince === null) return a.name.localeCompare(b.name)
-    if (a.daysSince === null) return -1
-    if (b.daysSince === null) return 1
-    return b.daysSince - a.daysSince || a.name.localeCompare(b.name)
-  })
+  const priority = [...allWards].sort(
+    (a, b) =>
+      byNotScheduled(a.nextVisitDate, b.nextVisitDate) ||
+      byLastVisit(a.lastVisitDate, b.lastVisitDate) ||
+      a.name.localeCompare(b.name),
+  )
 
   // ── 접견 현황: 스테이크마다 최근 분기별 스테이크 회장 접견 ──────────────────────
   const quarters = recentQuarters(today, INTERVIEW_QUARTERS)

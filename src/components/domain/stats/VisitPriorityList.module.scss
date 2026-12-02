@@ -84,9 +84,30 @@
   }
 }
 
+.toneStale {
+  color: $color-danger;
+}
+
+.toneAging {
+  color: #8a4b0f;
+}
+
+.toneFresh {
+  color: $color-text-muted;
+  font-weight: $font-weight-medium;
+}
+
 .date {
   font-size: $font-size-xs;
   color: $color-text-muted;
+}
+
+.static {
+  cursor: default;
+
+  &:hover {
+    background: none;
+  }
 }
 
 .chevron {
