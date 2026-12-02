@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import dayjs from 'dayjs'
 import clsx from 'clsx'
@@ -31,10 +32,11 @@ import {
   candidatesForSunday,
   GUIDANCE_MAX,
   monthSundays,
-  rankCandidates,
+  prioritizeCandidates,
   requestProgress,
   wardRecency,
-  type RecencyTone,
+  type CandidateReason,
+  type PrioritizedCandidate,
 } from '@/utils/visitRequest'
 import {
   Badge,
@@ -66,11 +68,31 @@ interface PendingDecision {
   pick: { unitId: string; wardId: string; unitName: string; wardName: string } | null
 }
 
-const TONE_CLASS: Record<RecencyTone, string> = {
-  fresh: styles.toneFresh,
-  aging: styles.toneAging,
-  stale: styles.toneStale,
+/** 사유 칩의 색 — 방문 기록은 통계 화면과 같은 색, 스테이크 사정은 무채색 */
+const REASON_CLASS: Record<CandidateReason['kind'], string | undefined> = {
   never: styles.toneStale,
+  stale: styles.toneStale,
+  aging: styles.toneAging,
+  recent: styles.toneFresh,
+  primary: styles.reasonRole,
+  backup: styles.reasonRole,
+  stakeFirst: styles.reasonRole,
+  stakeDecided: undefined,
+  scheduled: styles.reasonBlocked,
+}
+
+function reasonText(r: CandidateReason, t: TFunction): string {
+  switch (r.kind) {
+    case 'stale':
+    case 'aging':
+      return t(`visitRequest.priority.${r.kind}`, { months: r.months })
+    case 'stakeDecided':
+      return t('visitRequest.priority.stakeDecided', { count: r.count })
+    case 'scheduled':
+      return t('visitRequest.priority.scheduled', { date: dayjs(r.date).format('M/D') })
+    default:
+      return t(`visitRequest.priority.${r.kind}`)
+  }
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -411,7 +433,13 @@ export function VisitRequestDetailPage() {
                       : null
                 }
                 status={sundayStatus[date]}
-                candidates={rankCandidates(candidatesForSunday(recommendations, date), request.decisions ?? {})}
+                candidates={prioritizeCandidates(candidatesForSunday(recommendations, date), {
+                  date,
+                  decisions: request.decisions ?? {},
+                  roles: request.unitSundayRoles?.[date],
+                  wardStats,
+                  today: dayjs().format('YYYY-MM-DD'),
+                })}
                 unitName={(id) => unitById.get(id)?.ko ?? id}
                 wardStats={wardStats}
                 recencyText={recencyText}
@@ -540,7 +568,7 @@ function SundayRow({
   date: string
   label: string
   special: string | null
-  candidates: ReturnType<typeof rankCandidates>
+  candidates: PrioritizedCandidate[]
   unitName: (id: string) => string
   wardStats: Record<string, WardVisitStat>
   recencyText: (s: WardVisitStat | undefined) => string
@@ -560,7 +588,6 @@ function SundayRow({
     () => request.units.find((u) => u.id === otherUnit)?.wards ?? [],
     [request.units, otherUnit],
   )
-  const today = dayjs().format('YYYY-MM-DD')
   // 이 일요일을 물어본 스테이크 — 추천이 아직 없을 때 누구를 기다리는지 보인다
   const asked = hasStakePlan(request)
     ? request.units.filter((u) => request.unitSundays?.[u.id]?.includes(date))
@@ -626,29 +653,48 @@ function SundayRow({
       )}
 
       {candidates.length > 0 && (
-        <ul className={styles.candidates}>
+        <ol className={styles.candidates} aria-label={t('visitRequest.priority.listLabel')}>
           {candidates.map((c) => {
             const chosen = decision?.unitId === c.unitId && decision.wardId === c.wardId
-            const stat = wardStats[c.wardId]
-            const tone = wardRecency(stat, today).tone
+            const top = c.rank === 1 && candidates.length > 1 && !c.blocked
             return (
-              <li key={c.unitId} className={clsx(styles.candidate, chosen && styles.candidateChosen)}>
+              <li
+                key={c.unitId}
+                className={clsx(
+                  styles.candidate,
+                  top && styles.candidateTop,
+                  c.blocked && styles.candidateBlocked,
+                  chosen && styles.candidateChosen,
+                )}
+              >
+                <span className={styles.candRank} aria-label={t('visitRequest.priority.rank', { rank: c.rank })}>
+                  {c.rank}
+                </span>
                 <div className={styles.candText}>
                   <span className={styles.candWard}>
                     {unitName(c.unitId)} <strong>{c.wardName}</strong>
+                    {top && <span className={styles.topTag}>{t('visitRequest.priority.top')}</span>}
                   </span>
-                  <span className={styles.candMeta}>
-                    <span className={clsx(styles.tone, TONE_CLASS[tone])}>
-                      {t('visitRequest.lastVisit', { recency: recencyText(stat) })}
-                    </span>
-                  </span>
+                  <ul className={styles.reasons} aria-label={t('visitRequest.priority.reasonsLabel')}>
+                    {c.reasons.map((r) => (
+                      <li key={r.kind} className={clsx(styles.reason, REASON_CLASS[r.kind])}>
+                        {reasonText(r, t)}
+                      </li>
+                    ))}
+                  </ul>
+                  {c.note && (
+                    <p className={styles.candNote}>
+                      {t('visitRequest.priority.note', { name: c.submitterName, note: c.note })}
+                    </p>
+                  )}
                 </div>
                 {chosen ? (
                   <Check size={18} aria-label={t('visitRequest.decidedLabel')} className={styles.chosenMark} />
                 ) : (
                   <Button
                     size="sm"
-                    variant={decision ? 'secondary' : 'primary'}
+                    variant={decision || !top ? 'secondary' : 'primary'}
+                    disabled={c.blocked}
                     onClick={() =>
                       onDecide({
                         unitId: c.unitId,
@@ -664,7 +710,7 @@ function SundayRow({
               </li>
             )
           })}
-        </ul>
+        </ol>
       )}
 
       {!otherOpen ? (

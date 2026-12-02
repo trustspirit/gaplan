@@ -107,6 +107,29 @@ describe('VisitRequestDetailPage', () => {
     expect(screen.getAllByText('visitRequest.linkPreparing')).toHaveLength(2)
   })
 
+  it('orders candidates by visit priority with reasons, and blocks a ward already scheduled', async () => {
+    request = { ...request, decisions: {}, unitSundayRoles: { '2027-01-10': { primary: 'u2', backup: 'u1' } } }
+    recommendations = [
+      ...recommendations,
+      { unitId: 'u2', submitterName: '김회장', note: '감독 새로 부름', submittedAt: '2026-11-03', picks: [{ date: '2027-01-10', wardId: 'w2', wardName: '교문 와드' }] },
+    ]
+    vi.mocked(fetchSundayStatus).mockResolvedValueOnce({
+      status: {},
+      lastVisitRegion: null,
+      wardStats: { w1: { lastVisit: '2026-10-01', nextVisit: null, count12m: 1 }, w2: { lastVisit: null, nextVisit: null, count12m: 0 } },
+    } as never)
+    renderPage()
+    const list = await screen.findByRole('list', { name: 'visitRequest.priority.listLabel' })
+    await waitFor(() => expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('교문 와드'))
+    const [first, second] = within(list).getAllByRole('listitem').filter((li) => li.parentElement === list)
+    expect(first).toHaveTextContent('visitRequest.priority.top')
+    expect(first).toHaveTextContent('visitRequest.priority.never')
+    expect(first).toHaveTextContent('visitRequest.priority.primary')
+    expect(first).toHaveTextContent('감독 새로 부름')
+    expect(second).toHaveTextContent('녹번 와드')
+    expect(second).toHaveTextContent('visitRequest.priority.backup')
+  })
+
   it('confirms a candidate only after the confirm sheet', async () => {
     const user = userEvent.setup()
     renderPage()

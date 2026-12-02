@@ -8,7 +8,7 @@ import {
   quarterKey,
   unitsSnapshotForRegions,
   candidatesForSunday,
-  rankCandidates,
+  prioritizeCandidates,
   requestProgress,
   recommendUrl,
   wardRecency,
@@ -63,16 +63,62 @@ describe('candidatesForSunday / rankCandidates', () => {
     expect(candidatesForSunday(recs, '2027-01-24')).toEqual([])
   })
 
-  it('확정이 없으면 먼저 낸 추천이 위로', () => {
-    const ranked = rankCandidates(candidatesForSunday(recs, '2027-01-10'), {})
+  const base = { date: '2027-01-10', today: '2027-01-01', wardStats: {} }
+
+  it('확정이 없고 기록이 같으면 먼저 낸 추천이 위로', () => {
+    const ranked = prioritizeCandidates(candidatesForSunday(recs, '2027-01-10'), { ...base, decisions: {} })
     expect(ranked.map((c) => c.unitId)).toEqual(['b', 'a'])
+    expect(ranked.map((c) => c.rank)).toEqual([1, 2])
+    expect(ranked[0].reasons).toContainEqual({ kind: 'never' })
   })
 
-  it('이미 확정된 방문이 많은 스테이크는 아래로', () => {
-    const ranked = rankCandidates(candidatesForSunday(recs, '2027-01-10'), {
-      '2027-01-17': { unitId: 'b', wardId: 'b2', wardName: 'B2 와드' },
+  it('이미 확정된 방문이 많은 스테이크는 아래로, 이유에 적는다', () => {
+    const ranked = prioritizeCandidates(candidatesForSunday(recs, '2027-01-10'), {
+      ...base,
+      decisions: { '2027-01-17': { unitId: 'b', wardId: 'b2', wardName: 'B2 와드' } },
     })
     expect(ranked.map((c) => c.unitId)).toEqual(['a', 'b'])
+    expect(ranked[0].reasons).toContainEqual({ kind: 'stakeFirst' })
+    expect(ranked[1].reasons).toContainEqual({ kind: 'stakeDecided', count: 1 })
+  })
+
+  it('방문이 오래된 와드가 위로 — 같으면 1순위 스테이크', () => {
+    const cands = candidatesForSunday(recs, '2027-01-10')
+    const byStale = prioritizeCandidates(cands, {
+      ...base,
+      decisions: {},
+      wardStats: {
+        a1: { lastVisit: '2026-01-01', nextVisit: null },
+        b1: { lastVisit: '2026-12-01', nextVisit: null },
+      },
+    })
+    expect(byStale.map((c) => c.unitId)).toEqual(['a', 'b'])
+    expect(byStale[0].reasons[0]).toEqual({ kind: 'stale', months: 12 })
+    expect(byStale[1].reasons[0]).toEqual({ kind: 'recent' })
+
+    const byRole = prioritizeCandidates(cands, { ...base, decisions: {}, roles: { primary: 'a', backup: 'b' } })
+    expect(byRole.map((c) => c.unitId)).toEqual(['a', 'b'])
+    expect(byRole[0].reasons).toContainEqual({ kind: 'primary' })
+    expect(byRole[1].reasons).toContainEqual({ kind: 'backup' })
+  })
+
+  it('다른 날 방문이 잡힌 와드는 맨 아래, 확정 불가로 표시', () => {
+    const ranked = prioritizeCandidates(candidatesForSunday(recs, '2027-01-10'), {
+      ...base,
+      decisions: {},
+      wardStats: { b1: { lastVisit: null, nextVisit: '2027-02-07' } },
+    })
+    expect(ranked.map((c) => [c.unitId, c.blocked])).toEqual([['a', false], ['b', true]])
+    expect(ranked[1].reasons[0]).toEqual({ kind: 'scheduled', date: '2027-02-07' })
+  })
+
+  it('이 일요일에 확정된 와드 자신은 잡힘으로 보지 않는다', () => {
+    const ranked = prioritizeCandidates(candidatesForSunday(recs, '2027-01-10'), {
+      ...base,
+      decisions: { '2027-01-10': { unitId: 'b', wardId: 'b1', wardName: 'B1' } },
+      wardStats: { b1: { lastVisit: null, nextVisit: '2027-01-10' } },
+    })
+    expect(ranked.find((c) => c.unitId === 'b')!.blocked).toBe(false)
   })
 })
 

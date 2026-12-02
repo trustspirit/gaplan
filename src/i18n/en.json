@@ -1155,7 +1155,7 @@
     "unitsTitle": "Responses by unit",
     "unitPending": "Pending",
     "boardTitle": "Decide by Sunday",
-    "boardHint": "Confirming a candidate creates the ward visit right away (10:00–13:00 by default; adjust the time on the schedule).",
+    "boardHint": "Confirming a candidate creates the ward visit right away (10:00–13:00 by default; adjust the time on the schedule). Candidates are ordered by stakes with fewer confirmed visits in this request, then wards never or longest unvisited, then this week's primary and backup stakes.",
     "noCandidates": "No recommendations yet",
     "noCandidatesAsked": "No recommendations yet · asked {{units}}",
     "pickOther": "Confirm a ward not recommended",
@@ -1242,6 +1242,22 @@
       "generalConference": "General Conference Sunday"
     },
     "englishPending": "Translating the title, names and guidance for stakes that get English…",
-    "englishFailed": "Could not translate into English. English messages will carry the Korean values."
+    "englishFailed": "Could not translate into English. English messages will carry the Korean values.",
+    "priority": {
+      "listLabel": "Visit priority",
+      "rank": "Priority {{rank}}",
+      "top": "Visit first",
+      "reasonsLabel": "Why this order",
+      "never": "Never visited",
+      "stale": "No visit for {{months}} mo",
+      "aging": "Last visit {{months}} mo ago",
+      "recent": "Visited recently",
+      "primary": "Primary stake this week",
+      "backup": "Backup stake this week",
+      "stakeFirst": "Stake has no confirmed visit in this request",
+      "stakeDecided": "Already {{count}} confirmed in this request",
+      "scheduled": "Visit set for {{date}} — can't confirm",
+      "note": "{{name}}: {{note}}"
+    }
   }
 }

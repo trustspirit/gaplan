@@ -1152,7 +1152,7 @@
     "unitsTitle": "단위별 응답",
     "unitPending": "미응답",
     "boardTitle": "일요일별 결정",
-    "boardHint": "후보 하나를 골라 확정하면 와드 방문 일정이 바로 만들어집니다(기본 10:00–13:00, 일정 화면에서 시각 수정).",
+    "boardHint": "후보 하나를 골라 확정하면 와드 방문 일정이 바로 만들어집니다(기본 10:00–13:00, 일정 화면에서 시각 수정). 후보는 이 요청에서 확정이 적은 스테이크 → 방문 기록 없거나 오래된 와드 → 이 주 1순위·예비 순으로 세웁니다.",
     "noCandidates": "아직 추천이 없습니다",
     "noCandidatesAsked": "아직 추천이 없습니다 · {{units}}에 물었습니다",
     "pickOther": "추천 밖의 와드로 확정",
@@ -1239,6 +1239,22 @@
       "generalConference": "연차 대회 시청 주일"
     },
     "englishPending": "영어로 보낼 스테이크를 위해 제목·이름·강조 사항을 영어로 옮기는 중입니다…",
-    "englishFailed": "영어로 옮기지 못했습니다. 영어 안내문에 한국어 값이 들어갑니다."
+    "englishFailed": "영어로 옮기지 못했습니다. 영어 안내문에 한국어 값이 들어갑니다.",
+    "priority": {
+      "listLabel": "방문 우선순위",
+      "rank": "{{rank}}순위",
+      "top": "먼저 방문",
+      "reasonsLabel": "우선순위 사유",
+      "never": "방문 기록 없음",
+      "stale": "{{months}}개월 동안 방문 없음",
+      "aging": "마지막 방문 {{months}}개월 전",
+      "recent": "최근 방문함",
+      "primary": "이 주 1순위 스테이크",
+      "backup": "이 주 예비 스테이크",
+      "stakeFirst": "이 요청에서 아직 확정 없는 스테이크",
+      "stakeDecided": "이 요청에서 이미 {{count}}회 확정",
+      "scheduled": "{{date}} 방문 예정 — 확정 불가",
+      "note": "{{name}}: {{note}}"
+    }
   }
 }
