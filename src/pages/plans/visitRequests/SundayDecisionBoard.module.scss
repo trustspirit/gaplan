@@ -13,6 +13,9 @@
 }
 
 .sunday {
+  // 추천 밖의 와드 고르기 칸이 카드 폭을 보고 줄을 바꾼다(뷰포트가 아니라 — 보드는 여러 열이다)
+  container-name: sunday;
+  container-type: inline-size;
   padding: $space-3;
   border: 1px solid $color-border;
   border-radius: 0;
@@ -231,13 +234,16 @@
 
 .otherForm {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
   gap: $space-2;
   margin-top: $space-2;
-  @media (max-width: 560px) {
-    grid-template-columns: 1fr;
+
+  // 넓은 카드에서만 스테이크 | 와드 | 버튼 한 줄
+  @container sunday (min-width: 560px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
   }
+
 }
 
 .regionTurn {
@@ -271,4 +277,18 @@
 .sunday .undecideBtn {
   border-color: $color-danger;
   color: $color-danger;
+}
+
+// 추천 밖의 와드 버튼 — Select와 같은 높이로 바닥선을 맞추고, 쌓일 때는 칸 폭을 채운다
+.sunday .otherForm .actionBtn {
+  align-self: end;
+  min-height: $control-min-height;
+  @include mobile {
+    min-height: $control-min-height-mobile;
+  }
+}
+
+// 버튼과 같이 각지게
+.otherForm select {
+  border-radius: 0;
 }
