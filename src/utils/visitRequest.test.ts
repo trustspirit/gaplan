@@ -102,13 +102,13 @@ describe('candidatesForSunday / rankCandidates', () => {
     expect(byRole[1].reasons).toContainEqual({ kind: 'backup' })
   })
 
-  it('다른 날 방문이 잡힌 와드는 맨 아래, 확정 불가로 표시', () => {
+  it('다른 날 방문이 잡힌 와드는 맨 아래로 — 확정은 막지 않는다', () => {
     const ranked = prioritizeCandidates(candidatesForSunday(recs, '2027-01-10'), {
       ...base,
       decisions: {},
       wardStats: { b1: { lastVisit: null, nextVisit: '2027-02-07' } },
     })
-    expect(ranked.map((c) => [c.unitId, c.blocked])).toEqual([['a', false], ['b', true]])
+    expect(ranked.map((c) => [c.unitId, c.scheduledElsewhere])).toEqual([['a', false], ['b', true]])
     expect(ranked[1].reasons[0]).toEqual({ kind: 'scheduled', date: '2027-02-07' })
   })
 
@@ -118,7 +118,7 @@ describe('candidatesForSunday / rankCandidates', () => {
       decisions: { '2027-01-10': { unitId: 'b', wardId: 'b1', wardName: 'B1' } },
       wardStats: { b1: { lastVisit: null, nextVisit: '2027-01-10' } },
     })
-    expect(ranked.find((c) => c.unitId === 'b')!.blocked).toBe(false)
+    expect(ranked.find((c) => c.unitId === 'b')!.scheduledElsewhere).toBe(false)
   })
 })
 

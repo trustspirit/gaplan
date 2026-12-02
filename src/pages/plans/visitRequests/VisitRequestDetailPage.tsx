@@ -139,7 +139,13 @@ export function VisitRequestDetailPage() {
   const reqId = request?.id
   const seventyUid = request?.seventyUid
   const sundaysKey = request?.sundays.join(',') ?? ''
-  const decisionKey = request ? Object.keys(request.decisions ?? {}).sort().join(',') : ''
+  // 날짜와 와드 — 확정된 일요일의 와드만 바꿔도 방문 기록(다음 방문)이 달라지므로 다시 받는다
+  const decisionKey = request
+    ? Object.entries(request.decisions ?? {})
+        .map(([d, dec]) => `${d}:${dec.wardId}`)
+        .sort()
+        .join(',')
+    : ''
   useEffect(() => {
     if (!reqId || !seventyUid || !sundaysKey) return
     let cancelled = false

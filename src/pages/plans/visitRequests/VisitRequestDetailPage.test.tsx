@@ -108,7 +108,7 @@ describe('VisitRequestDetailPage', () => {
     expect(screen.getAllByText('visitRequest.linkPreparing')).toHaveLength(2)
   })
 
-  it('orders candidates by visit priority with reasons, and blocks a ward already scheduled', async () => {
+  it('orders candidates by visit priority with reasons', async () => {
     request = { ...request, decisions: {}, unitSundayRoles: { '2027-01-10': { primary: 'u2', backup: 'u1' } } }
     recommendations = [
       ...recommendations,
@@ -193,6 +193,24 @@ describe('VisitRequestDetailPage', () => {
     await waitFor(() =>
       expect(decideVisitRequestDate).toHaveBeenCalledWith('r1', '2027-01-17', { unitId: 'u1', wardId: 'w1' }),
     )
+  })
+
+  it('reloads visit stats when a decided Sunday switches ward, not only when dates change', async () => {
+    const view = renderPage()
+    await waitFor(() => expect(fetchSundayStatus).toHaveBeenCalled())
+    const before = vi.mocked(fetchSundayStatus).mock.calls.length
+    request = {
+      ...request,
+      decisions: { '2027-01-17': { unitId: 'u1', wardId: 'w1', wardName: '녹번 와드', scheduleId: 'vr_r1_2027-01-17' } },
+    }
+    view.rerender(
+      <MemoryRouter initialEntries={['/plans/recommendations/r1']}>
+        <Routes>
+          <Route path="/plans/recommendations/:requestId" element={<VisitRequestDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(vi.mocked(fetchSundayStatus).mock.calls.length).toBe(before + 1))
   })
 
   it('names the ward already booked when the seventy is visiting elsewhere that Sunday', async () => {

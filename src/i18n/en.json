@@ -1256,7 +1256,7 @@
       "backup": "Backup stake this week",
       "stakeFirst": "Stake has no confirmed visit in this request",
       "stakeDecided": "Already {{count}} confirmed in this request",
-      "scheduled": "Visit set for {{date}} — can't confirm",
+      "scheduled": "Already visiting on {{date}}",
       "note": "{{name}}: {{note}}"
     },
     "list": {

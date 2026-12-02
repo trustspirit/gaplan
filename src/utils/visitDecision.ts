@@ -33,7 +33,7 @@ export function candidatesForSunday(
   )
 }
 
-/** 후보를 위(또는 아래)로 보낸 이유 하나. 문구는 화면이 kind로 i18n(visitRequest.reason2.<kind>)에서 고른다 */
+/** 후보를 위(또는 아래)로 보낸 이유 하나. 문구는 화면이 kind로 i18n(visitRequest.priority.<kind>)에서 고른다 */
 export type CandidateReason =
   | { kind: 'never' }
   | { kind: 'stale'; months: number }
@@ -50,15 +50,18 @@ export interface PrioritizedCandidate extends SundayCandidate {
   rank: number
   /** 이 와드를 이 일요일에 먼저 가야 할 이유(앞쪽이 강한 이유) */
   reasons: CandidateReason[]
-  /** 이미 다른 날 방문이 잡혀 확정할 수 없다(서버가 거절한다) */
-  blocked: boolean
+  /**
+   * 이 와드에 이미 다른 날 방문이 잡혀 있다. 확정은 할 수 있다(서버는 같은 날 칠십인의 다른 방문만 막는다) —
+   * 한 와드에 방문이 겹치니 맨 아래로 내리고 흐리게 보인다.
+   */
+  scheduledElsewhere: boolean
 }
 
 /**
  * 칠십인 확정 화면에서 한 일요일의 후보를 방문 우선순위로 세우고 그 이유를 붙인다.
  * 순서는 제안일 뿐 — 칠십인은 어느 후보든 고를 수 있다.
  *
- * 1. 이미 방문이 잡힌 와드는 맨 아래(확정하면 서버가 거절한다).
+ * 1. 이미 다른 날 방문이 잡힌 와드는 맨 아래(확정은 할 수 있지만 한 와드에 방문이 겹친다).
  * 2. 이 요청에서 확정이 적은 스테이크 — 한 스테이크에 방문이 몰리지 않게.
  * 3. 와드 방문 기록 없음 → 마지막 방문이 오래된 순(통계 화면의 방문 우선순위와 같다).
  * 4. 이 일요일의 1순위 → 예비 스테이크(추천 배정).
@@ -116,7 +119,7 @@ export function prioritizeCandidates(
       a.role - b.role ||
       a.c.submittedAt.localeCompare(b.c.submittedAt),
   )
-  return enriched.map((e, i) => ({ ...e.c, rank: i + 1, reasons: e.reasons, blocked: !!e.scheduled }))
+  return enriched.map((e, i) => ({ ...e.c, rank: i + 1, reasons: e.reasons, scheduledElsewhere: !!e.scheduled }))
 }
 
 /** 방문 기록 없음(null)이 가장 앞, 그다음 오래된 순 */

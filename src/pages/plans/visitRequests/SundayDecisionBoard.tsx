@@ -52,6 +52,8 @@ export function SundayDecisionBoard({ request, recommendations, sundayStatus, wa
   const { t } = useTranslation()
   const [pending, setPending] = useState<{ date: string; pick: DecisionPick } | null>(null)
   const [deciding, setDeciding] = useState(false)
+  // 확정할 때마다 늘린다 — 같은 와드로 다시 확정해도 행의 "변경" 영역이 닫히게
+  const [decidedTimes, setDecidedTimes] = useState(0)
   const unitById = new Map(request.units.map((u) => [u.id, u]))
   const unitName = (id: string) => unitById.get(id)?.ko ?? id
   const today = dayjs().format('YYYY-MM-DD')
@@ -73,6 +75,7 @@ export function SundayDecisionBoard({ request, recommendations, sundayStatus, wa
       await decide(pending.date, pending.pick)
       toast.success(pending.pick ? t('visitRequest.decideDone') : t('visitRequest.undecideDone'))
       setPending(null)
+      setDecidedTimes((n) => n + 1)
     } catch (e) {
       const ward = alreadyVisitingWard(e)
       toast.error(ward !== null ? t('visitRequest.alreadyVisiting', { ward }) : t('visitRequest.decideFailed'))
@@ -109,6 +112,7 @@ export function SundayDecisionBoard({ request, recommendations, sundayStatus, wa
             wardStats={wardStats}
             recencyText={recencyText}
             onDecide={(pick) => setPending({ date, pick })}
+            resetKey={decidedTimes}
           />
         ))}
       </ol>
@@ -189,6 +193,7 @@ function SundayRow({
   recencyText,
   onDecide,
   status,
+  resetKey,
 }: {
   status: SundayStatus | undefined
   request: DecisionRequest
@@ -200,6 +205,8 @@ function SundayRow({
   wardStats: Record<string, WardVisitStat>
   recencyText: (s: WardVisitStat | undefined) => string
   onDecide: (pick: DecisionPick) => void
+  /** 바뀌면 "변경" 영역을 닫는다 */
+  resetKey: number
 }) {
   const { t } = useTranslation()
   const decision = request.decisions?.[date]
@@ -210,7 +217,7 @@ function SundayRow({
   useEffect(() => {
     setChanging(false)
     setOtherOpen(false)
-  }, [decision?.unitId, decision?.wardId])
+  }, [decision?.unitId, decision?.wardId, resetKey])
   const [otherUnit, setOtherUnit] = useState('')
   const [otherWard, setOtherWard] = useState('')
   // CC 차례가 정해진 일요일이면 그 CC의 단위만 — 회장들도 그 CC만 추천할 수 있었다.
@@ -292,14 +299,14 @@ function SundayRow({
         <ol className={styles.candidates} aria-label={t('visitRequest.priority.listLabel')}>
           {candidates.map((c) => {
             const chosen = decision?.unitId === c.unitId && decision.wardId === c.wardId
-            const top = c.rank === 1 && candidates.length > 1 && !c.blocked
+            const top = c.rank === 1 && candidates.length > 1 && !c.scheduledElsewhere
             return (
               <li
                 key={c.unitId}
                 className={clsx(
                   styles.candidate,
                   top && styles.candidateTop,
-                  c.blocked && styles.candidateBlocked,
+                  c.scheduledElsewhere && styles.candidateBlocked,
                   chosen && styles.candidateChosen,
                 )}
               >
@@ -331,7 +338,6 @@ function SundayRow({
                     size="sm"
                     variant="primary"
                     className={styles.actionBtn}
-                    disabled={c.blocked}
                     onClick={() =>
                       onDecide({
                         unitId: c.unitId,

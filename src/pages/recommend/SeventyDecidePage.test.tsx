@@ -76,6 +76,18 @@ describe('SeventyDecidePage', () => {
     await waitFor(() => expect(getMock).toHaveBeenCalledTimes(2))
   })
 
+  it('still lets the seventy confirm a ward already visited on another day — only flags it', async () => {
+    getMock.mockResolvedValue({
+      data: data({ wardStats: { w1: { lastVisit: null, nextVisit: '2027-02-07', count12m: 0 } } }),
+    })
+    render(<SeventyDecidePage requestId="r1" token="abc" />)
+    const list = await screen.findByRole('list', { name: 'visitRequest.priority.listLabel' })
+    const rows = within(list).getAllByRole('listitem').filter((li) => li.parentElement === list)
+    expect(rows[1]).toHaveTextContent('녹번 와드')
+    expect(rows[1]).toHaveTextContent('visitRequest.priority.scheduled')
+    expect(within(rows[1]).getByRole('button', { name: 'visitRequest.decide' })).toBeEnabled()
+  })
+
   it('says the link is invalid when the server refuses the token', async () => {
     getMock.mockRejectedValue({ code: 'functions/permission-denied' })
     render(<SeventyDecidePage requestId="r1" token="bad" />)

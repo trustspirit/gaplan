@@ -1253,7 +1253,7 @@
       "backup": "이 주 예비 스테이크",
       "stakeFirst": "이 요청에서 아직 확정 없는 스테이크",
       "stakeDecided": "이 요청에서 이미 {{count}}회 확정",
-      "scheduled": "{{date}} 방문 예정 — 확정 불가",
+      "scheduled": "{{date}}에 이미 방문 예정",
       "note": "{{name}}: {{note}}"
     },
     "list": {
