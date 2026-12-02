@@ -23,6 +23,9 @@ jobs:
               - 'public/**'
               - 'index.html'
               - 'public.html'
+              - 'recommend.html'
+              # 호스팅 rewrite·헤더
+              - 'firebase.json'
               - 'scripts/**'
               - 'vite.config.ts'
               - 'package.json'
