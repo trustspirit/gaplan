@@ -231,10 +231,9 @@ export default function RecommendPage({
   }
 
   // 추천 화면은 넓은 화면에서 두 단으로 펼친다 — 머리글도 같은 폭에 맞춘다.
-  // 불러오는 동안도 넓은 머리 — 대부분의 링크는 넓은 화면(추천 받는 중)으로 열린다
-  const wide = state.kind === 'loading' || (state.kind === 'ready' && !done && !!unit)
   const header = (
-    <header className={clsx(styles.header, wide && styles.headerWide)}>
+    // 머리는 언제나 넓은 본문과 왼쪽 끝을 맞춘다 — 불러온 결과(받는 중·제출 완료·오류)에 따라 폭이 바뀌면 흔들린다
+    <header className={clsx(styles.header, styles.headerWide)}>
       <button type="button" className={styles.langToggle} onClick={toggleLang}>
         {i18n.language === 'ko' ? 'EN' : '한'}
       </button>
@@ -248,7 +247,7 @@ export default function RecommendPage({
           </div>
         )
       )}
-      {data && (
+      {data ? (
         <div className={styles.meta}>
           {texts?.seventy && <span>{t('recommend.seventyBy', { name: texts.seventy })}</span>}
           {data.dueDate && (
@@ -257,6 +256,12 @@ export default function RecommendPage({
             </span>
           )}
         </div>
+      ) : (
+        state.kind === 'loading' && (
+          <div className={styles.meta}>
+            <Skeleton width="220px" height="16px" className={styles.headSkeleton} aria-hidden="true" />
+          </div>
+        )
       )}
     </header>
   )
@@ -265,6 +270,20 @@ export default function RecommendPage({
     return (
       <div className={styles.page}>
         {header}
+        {/* 받는 중 화면과 같은 줄 — 다 불러온 뒤 본문이 아래로 밀리지 않게 */}
+        <div className={styles.unitBar} aria-hidden="true">
+          <div className={styles.unitBarInner}>
+            <Skeleton width="160px" height="21px" className={styles.squareSkeleton} />
+          </div>
+          <div className={styles.viewTabs}>
+            {(['list', 'calendar'] as const).map((v) => (
+              <span key={v} className={clsx(styles.viewTab, v === 'list' && styles.viewTabOn)}>
+                {v === 'list' ? <List size={16} aria-hidden /> : <CalendarDays size={16} aria-hidden />}
+                {t(v === 'list' ? 'recommend.viewList' : 'recommend.viewCalendar')}
+              </span>
+            ))}
+          </div>
+        </div>
         {/* 고정 글(단계 제목·안내)은 그대로 그리고 데이터 자리만 스켈레톤 */}
         <main
           className={clsx(styles.content, styles.contentWide)}
@@ -276,11 +295,14 @@ export default function RecommendPage({
             <aside className={styles.refCol}>
               <section className={clsx(styles.section, styles.statsSection)}>
                 <h2 className={styles.stepTitle}>{t('recommend.statsTitle')}</h2>
-                <Skeleton height="220px" className={styles.squareSkeleton} />
+                <p className={styles.stepHint}>{t('recommend.statsHint')}</p>
+                {/* 방문 기록 표 — 스테이크의 와드 수 가운데값(6개) 높이. 실제 표는 와드 수만큼 늘거나 준다 */}
+                <Skeleton height="248px" className={styles.squareSkeleton} />
               </section>
               <section className={styles.calendarCol}>
                 <h2 className={styles.stepTitle}>{t('recommend.calendarTitle')}</h2>
-                <Skeleton height="280px" className={styles.squareSkeleton} />
+                <p className={styles.stepHint}>{t(isWide ? 'recommend.calendarHintWide' : 'recommend.calendarHint')}</p>
+                <Skeleton height="400px" className={styles.squareSkeleton} />
               </section>
             </aside>
             <div className={styles.listCol}>
@@ -291,8 +313,10 @@ export default function RecommendPage({
                 </h2>
                 <p className={styles.stepHint}>{t('recommend.step2Hint')}</p>
                 <div className={styles.loadingRows}>
+                  {/* 달 이름 줄 + 일요일 행(실제 행 높이) */}
+                  <Skeleton width="72px" height="17px" className={styles.squareSkeleton} />
                   {[0, 1, 2, 3].map((i) => (
-                    <Skeleton key={i} height="72px" className={styles.squareSkeleton} />
+                    <Skeleton key={i} height="70px" className={styles.squareSkeleton} />
                   ))}
                 </div>
               </section>
@@ -309,15 +333,17 @@ export default function RecommendPage({
     return (
       <div className={styles.page}>
         {header}
-        <main className={styles.content}>
-          <div className={styles.errorBanner} role="alert">
-            {invalid ? t('recommend.invalidLink') : t('recommend.loadFailed')}
+        <main className={clsx(styles.content, styles.contentWide)}>
+          <div className={styles.narrowCol}>
+            <div className={styles.errorBanner} role="alert">
+              {invalid ? t('recommend.invalidLink') : t('recommend.loadFailed')}
+            </div>
+            {!invalid && (
+              <button type="button" className={styles.secondaryBtn} onClick={() => setReloadKey((k) => k + 1)}>
+                {t('common.retry')}
+              </button>
+            )}
           </div>
-          {!invalid && (
-            <button type="button" className={styles.secondaryBtn} onClick={() => setReloadKey((k) => k + 1)}>
-              {t('common.retry')}
-            </button>
-          )}
         </main>
       </div>
     )
@@ -329,8 +355,8 @@ export default function RecommendPage({
     return (
       <div className={styles.page}>
         {header}
-        <main className={styles.content}>
-          <section className={styles.doneCard} aria-live="polite">
+        <main className={clsx(styles.content, styles.contentWide)}>
+          <section className={clsx(styles.doneCard, styles.narrowCol)} aria-live="polite">
             <h2 className={styles.doneTitle}>{t('recommend.doneTitle')}</h2>
             <p className={styles.doneSub}>{t('recommend.doneSub')}</p>
             {sent.length === 0 ? (

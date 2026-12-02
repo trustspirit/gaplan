@@ -1,6 +1,13 @@
 @use '@/styles/variables' as *;
 @use '@/styles/mixins' as *;
 
+// 내용이 길어져 스크롤바가 생기는 순간(불러오기를 마친 순간) 화면이 옆으로 밀리지 않게 자리를 늘 잡아 둔다
+:global(html) {
+  scrollbar-gutter: stable;
+  // 잡아 둔 스크롤바 자리는 문서 바탕이 비친다 — 페이지 바탕과 같게
+  background: $neutral-50;
+}
+
 // 카카오톡에서 열리는 바깥 화면. 응답 페이지(RespondPage)와 같은 남색 머리와 옅은 바탕을 쓴다.
 $page-bg: $neutral-50;
 
@@ -68,6 +75,11 @@ $page-bg: $neutral-50;
   max-width: 640px;
   margin: 0 auto;
   padding: $space-5 $space-4 $space-8;
+}
+
+// 제출 완료·오류 — 넓은 본문의 왼쪽에 읽기 좋은 폭으로(머리와 왼쪽 끝이 맞는다)
+.narrowCol {
+  max-width: 640px;
 }
 
 .loadingRows {

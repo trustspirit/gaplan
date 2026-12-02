@@ -168,7 +168,7 @@ function Header({
         {data ? (
           <h1 className={styles.title}>{data.title}</h1>
         ) : (
-          <div className={styles.title}>{line('min(420px, 80%)', '28px')}</div>
+          <div className={styles.title}>{line('min(420px, 80%)', '31px')}</div>
         )}
         <div className={styles.meta}>
           {data ? (
@@ -179,7 +179,7 @@ function Header({
               )}
             </>
           ) : (
-            line('180px', '16px')
+            line('180px', '18px')
           )}
         </div>
         <dl className={styles.progress}>
@@ -191,7 +191,7 @@ function Header({
                   <strong>{progress.respondedUnits}</strong> / {progress.totalUnits}
                 </>
               ) : (
-                line('56px', '28px')
+                line('56px', '34px')
               )}
             </dd>
           </div>
@@ -203,7 +203,7 @@ function Header({
                   <strong>{progress.decidedSundays}</strong> / {progress.totalSundays}
                 </>
               ) : (
-                line('56px', '28px')
+                line('56px', '34px')
               )}
             </dd>
           </div>

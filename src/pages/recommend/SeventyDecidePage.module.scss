@@ -1,5 +1,12 @@
 @use '@/styles/variables' as *;
 
+// 내용이 길어져 스크롤바가 생기는 순간(불러오기를 마친 순간) 화면이 옆으로 밀리지 않게 자리를 늘 잡아 둔다
+:global(html) {
+  scrollbar-gutter: stable;
+  // 잡아 둔 스크롤바 자리는 문서 바탕이 비친다 — 페이지 바탕과 같게
+  background: $neutral-50;
+}
+
 // 회장 추천 링크(RecommendPage)와 같은 남색 머리와 옅은 바탕
 .page {
   min-height: 100dvh;
@@ -13,10 +20,10 @@
   padding: $space-6 $space-4 0;
 }
 
-// 남색 머리 위의 스켈레톤 — 밝은 바탕용 회색 대신 반투명 흰색(우선순위를 Skeleton보다 높게)
+// 남색 머리 위의 스켈레톤 — 밝은 바탕용 회색 대신 반투명 흰색(우선순위를 Skeleton보다 높게).
+// 높이는 다 불러온 뒤 그 자리 글줄의 높이와 같다 — 머리가 늘었다 줄었다 하지 않게
 .header .headSkeleton {
-  display: inline-block;
-  vertical-align: middle;
+  display: block;
   border-radius: 0;
   background: rgba(255, 255, 255, 0.16);
   opacity: 1;
